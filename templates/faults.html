@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}故障维修 - 充电服务管理系统{% endblock %}
+{% block heading %}故障上报与维修{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="filter-bar">
+    <div class="form-item">
+      <label>处理状态</label>
+      <select id="fStatus">
+        <option value="">全部状态</option>
+        <option>待处理</option><option>已维修</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="loadList()">查询</button>
+    <button class="btn btn-gray" onclick="resetFilter()">重置</button>
+    <button class="btn btn-outline" onclick="openReport()" style="margin-left:auto;">＋ 上报故障</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>编号</th><th>站点</th><th>桩编号</th><th>上报人</th><th>故障描述</th>
+          <th>上报时间</th><th>状态</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 上报故障 -->
+<div class="modal-mask" id="reportModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>上报故障</h3>
+      <button class="modal-close" onclick="App.closeModal('reportModal')">×</button>
+    </div>
+    <form id="reportForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full">
+          <label>故障充电桩</label>
+          <select id="pileId"></select>
+          <div class="err-msg" id="pileErr"></div>
+        </div>
+        <div class="form-item full">
+          <label>故障描述</label>
+          <textarea id="description" placeholder="请描述故障现象，如：无法启动、屏幕无响应等"></textarea>
+          <div class="err-msg" id="descErr"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('reportModal')">取消</button>
+        <button type="submit" class="btn btn-primary">提交上报</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 维修处理 -->
+<div class="modal-mask" id="repairModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>维修处理</h3>
+      <button class="modal-close" onclick="App.closeModal('repairModal')">×</button>
+    </div>
+    <form id="repairForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item">
+          <label>维修人员</label>
+          <input type="text" id="worker" placeholder="如：刘师傅">
+          <div class="err-msg" id="workerErr"></div>
+        </div>
+        <div class="form-item">
+          <label>维修费用（元）</label>
+          <input type="number" id="cost" step="0.01" min="0" value="0">
+        </div>
+        <div class="form-item full">
+          <label>维修内容</label>
+          <textarea id="fixContent" placeholder="记录更换配件、测试结果等"></textarea>
+          <div class="err-msg" id="contentErr"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('repairModal')">取消</button>
+        <button type="submit" class="btn btn-primary">完成维修</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 维修详情 -->
+<div class="modal-mask" id="repairDetailModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>维修记录详情</h3>
+      <button class="modal-close" onclick="App.closeModal('repairDetailModal')">×</button>
+    </div>
+    <div id="repairDetailBody"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-gray" onclick="App.closeModal('repairDetailModal')">关闭</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+let currentReportId = null;
+let faultMap = {};
+
+async function loadList() {
+  const status = document.getElementById("fStatus").value;
+  const res = await App.api(`/api/faults?status=${encodeURIComponent(status)}`);
+  const tbody = document.getElementById("tbody");
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const rows = res.data || [];
+  faultMap = {};
+  rows.forEach(f => { faultMap[f.report_id] = f; });
+
+  tbody.innerHTML = rows.map(f => {
+    let opHtml = "-";
+    if (f.status === "已维修") {
+      opHtml = `<button class="btn-link" onclick="showRepairDetail(${f.report_id})">维修记录</button>`;
+    } else if (window.ME && window.ME.role === "admin") {
+      opHtml = `<button class="btn-link green" onclick="openRepair(${f.report_id})">维修处理</button>`;
+    } else {
+      opHtml = `<span class="muted">等待处理</span>`;
+    }
+    return `
+    <tr>
+      <td class="num">#${f.report_id}</td>
+      <td>${App.esc(f.station_name)}</td>
+      <td style="font-weight:600;">${App.esc(f.pile_no)}</td>
+      <td>${App.esc(f.real_name)}</td>
+      <td class="cell-clip" title="${App.esc(f.description)}">${App.esc(f.description)}</td>
+      <td class="num">${(f.report_time || "").slice(0, 16)}</td>
+      <td>${App.badge(f.status)}</td>
+      <td>${opHtml}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="8" class="empty">暂无故障记录</td></tr>`;
+}
+
+function resetFilter() {
+  document.getElementById("fStatus").value = "";
+  loadList();
+}
+
+async function openReport() {
+  const pileRes = await App.api("/api/piles/options");
+  document.getElementById("pileId").innerHTML = (pileRes.data || [])
+    .map(p => `<option value="${p.pile_id}">${App.esc(p.station_name)} · ${App.esc(p.pile_no)}（${App.esc(p.status)}）</option>`).join("");
+  document.getElementById("reportForm").reset();
+  App.clearErrors("reportForm");
+  App.openModal("reportModal");
+}
+
+document.getElementById("reportForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pileId = document.getElementById("pileId").value;
+  const description = document.getElementById("description").value.trim();
+  let valid = true;
+  const setErr = (id, msg) => { document.getElementById(id).textContent = msg; if (msg) valid = false; };
+  setErr("pileErr", pileId ? "" : "请选择充电桩");
+  setErr("descErr", description ? "" : "故障描述不能为空");
+  if (!valid) return;
+  const res = await App.api("/api/faults", "POST", { pile_id: pileId, description });
+  if (res.code === 0) { App.toast(res.msg, "success"); App.closeModal("reportModal"); loadList(); }
+  else App.toast(res.msg, "error");
+});
+
+function openRepair(id) {
+  currentReportId = id;
+  document.getElementById("repairForm").reset();
+  App.clearErrors("repairForm");
+  App.openModal("repairModal");
+}
+
+function showRepairDetail(id) {
+  const f = faultMap[id];
+  if (!f) return;
+  document.getElementById("repairDetailBody").innerHTML = `
+    <div class="form-grid">
+      <div class="form-item"><label>故障编号 / 桩号</label><div class="detail-val num">#${f.report_id} · ${App.esc(f.pile_no)}</div></div>
+      <div class="form-item"><label>所属站点</label><div class="detail-val">${App.esc(f.station_name)}</div></div>
+      <div class="form-item"><label>维修人员</label><div class="detail-val">${App.esc(f.worker_name || "-")}</div></div>
+      <div class="form-item"><label>维修费用</label><div class="detail-val num">¥${App.money(f.repair_cost)}</div></div>
+      <div class="form-item full"><label>完成时间</label><div class="detail-val num">${f.finish_time || "-"}</div></div>
+      <div class="form-item full"><label>故障描述</label><div class="detail-val">${App.esc(f.description)}</div></div>
+      <div class="form-item full"><label>维修内容</label><div class="detail-val">${App.esc(f.fix_content || "暂无记录")}</div></div>
+    </div>`;
+  App.openModal("repairDetailModal");
+}
+
+document.getElementById("repairForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const worker = document.getElementById("worker").value.trim();
+  const content = document.getElementById("fixContent").value.trim();
+  let valid = true;
+  const setErr = (id, msg) => { document.getElementById(id).textContent = msg; if (msg) valid = false; };
+  setErr("workerErr", worker ? "" : "维修人员不能为空");
+  setErr("contentErr", content ? "" : "维修内容不能为空");
+  if (!valid) return;
+  const res = await App.api(`/api/faults/${currentReportId}/repair`, "PUT", {
+    worker_name: worker, fix_content: content, cost: document.getElementById("cost").value
+  });
+  if (res.code === 0) { App.toast(res.msg, "success"); App.closeModal("repairModal"); loadList(); }
+  else App.toast(res.msg, "error");
+});
+
+loadList();
+</script>
+{% endblock %}

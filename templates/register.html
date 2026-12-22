@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>注册 - 新能源汽车充电服务管理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=20261222c">
+</head>
+<body>
+<div class="auth-wrap">
+  <section class="auth-hero">
+    <div class="hero-orb orb-1"></div>
+    <div class="hero-orb orb-2"></div>
+
+    <div class="hero-top">
+      <div class="hero-logo">
+        <div class="hero-logo-mark">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </div>
+        <div>
+          <div class="hero-logo-name">充电服务管理系统</div>
+          <div class="hero-logo-sub">EV Charging Cloud</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-center">
+      <div class="hero-copy">
+        <div class="hero-badge"><span class="dot"></span> 新能源汽车充电一体化平台</div>
+        <h1>加入智慧充电<br>开启<span>绿色出行体验</span></h1>
+        <p class="hero-desc">注册普通用户账号即可随时查询附近充电站空闲桩位，在线一键下单充电、自动计时计费、便捷支付订单并实时追踪充电记录。</p>
+        <div class="hero-features">
+          <div class="hero-feat">
+            <span class="hero-feat-ico">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </span>
+            附近空闲桩速查
+          </div>
+          <div class="hero-feat">
+            <span class="hero-feat-ico">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+            自动计时透明计费
+          </div>
+          <div class="hero-feat">
+            <span class="hero-feat-ico">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+            </span>
+            多渠道安全支付
+          </div>
+          <div class="hero-feat">
+            <span class="hero-feat-ico">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            异常故障快速响应
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="glass-widget">
+          <div class="gw-title">注册即享</div>
+          <div class="gw-val" style="margin:6px 0 4px;">一站式服务</div>
+          <div class="gw-sub">● 找桩 · 充电 · 计费 · 报修</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-foot">
+      <span>© 2026 新能源汽车充电服务管理系统</span>
+      <span>MySQL 8.0 · Flask 3.1</span>
+    </div>
+  </section>
+
+  <section class="auth-side">
+    <div class="auth-card">
+      <div class="auth-mobile-brand">
+        <span class="brand-mark" style="width:32px;height:32px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </span>
+        充电服务管理系统
+      </div>
+      <h2>创建账号</h2>
+      <p class="sub">填写以下信息，快速注册普通用户账号</p>
+      <form id="regForm" novalidate>
+        <div class="form-item">
+          <label for="username">用户名</label>
+          <input type="text" id="username" placeholder="至少 3 位字符" autocomplete="username">
+          <div class="err-msg" id="usernameErr"></div>
+        </div>
+        <div class="form-item">
+          <label for="realName">真实姓名</label>
+          <input type="text" id="realName" placeholder="请输入真实姓名">
+          <div class="err-msg" id="realNameErr"></div>
+        </div>
+        <div class="form-item">
+          <label for="phone">手机号码</label>
+          <input type="tel" id="phone" placeholder="11 位手机号" maxlength="11">
+          <div class="err-msg" id="phoneErr"></div>
+        </div>
+        <div class="form-item">
+          <label for="password">设置密码</label>
+          <input type="password" id="password" placeholder="至少 6 位" autocomplete="new-password">
+          <div class="err-msg" id="passwordErr"></div>
+        </div>
+        <div class="form-item">
+          <label for="password2">确认密码</label>
+          <input type="password" id="password2" placeholder="再次输入密码" autocomplete="new-password">
+          <div class="err-msg" id="password2Err"></div>
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit">立即注册</button>
+      </form>
+      <div class="auth-foot">已有账号？<a href="/login">返回登录 →</a></div>
+    </div>
+  </section>
+</div>
+<div id="toast"></div>
+<script src="/static/js/app.js?v=20261222c"></script>
+<script>
+  document.getElementById("regForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const v = {
+      username: document.getElementById("username").value.trim(),
+      realName: document.getElementById("realName").value.trim(),
+      phone: document.getElementById("phone").value.trim(),
+      password: document.getElementById("password").value.trim(),
+      password2: document.getElementById("password2").value.trim(),
+    };
+    let valid = true;
+    const setErr = (id, msg) => { document.getElementById(id).textContent = msg; if (msg) valid = false; };
+
+    setErr("usernameErr", v.username.length >= 3 ? "" : "用户名至少 3 位");
+    setErr("realNameErr", v.realName ? "" : "请输入真实姓名");
+    setErr("phoneErr", /^1[3-9][0-9]{9}$/.test(v.phone) ? "" : "手机号格式不正确");
+    setErr("passwordErr", v.password.length >= 6 ? "" : "密码至少 6 位");
+    setErr("password2Err", v.password2 === v.password && v.password2 ? "" : "两次密码不一致");
+    if (!valid) return;
+
+    const btn = e.target.querySelector("button[type='submit']");
+    btn.disabled = true;
+    btn.textContent = "注册中...";
+    try {
+      const res = await App.api("/api/register", "POST", {
+        username: v.username, real_name: v.realName, phone: v.phone, password: v.password
+      });
+      if (res.code === 0) {
+        App.toast("注册成功，正在跳转登录...", "success");
+        setTimeout(() => location.href = "/login", 600);
+      } else {
+        App.toast(res.msg, "error");
+        btn.disabled = false;
+        btn.textContent = "立即注册";
+      }
+    } catch {
+      btn.disabled = false;
+      btn.textContent = "立即注册";
+    }
+  });
+</script>
+</body>
+</html>

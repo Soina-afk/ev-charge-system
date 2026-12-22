@@ -1,0 +1,456 @@
+{% extends "base.html" %}
+{% block title %}个人中心 - 充电服务管理系统{% endblock %}
+{% block heading %}个人中心{% endblock %}
+
+{% block content %}
+<div class="card profile-card" style="justify-content:space-between;flex-wrap:wrap;gap:16px;">
+  <div style="display:flex;align-items:center;gap:18px;">
+    <div class="profile-avatar" id="avatar">?</div>
+    <div class="profile-info">
+      <div class="profile-name" id="pName">-</div>
+      <div class="muted" id="pMeta">-</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <button class="btn btn-outline btn-sm" onclick="openProfileModal()">编辑资料</button>
+    <button class="btn btn-outline btn-sm" onclick="openPasswordModal()">修改密码</button>
+    <button class="btn btn-primary btn-sm" onclick="openRechargeModal()">＋ 账户充值</button>
+  </div>
+</div>
+
+<div class="stat-grid three">
+  <div class="stat-card">
+    <div class="stat-top">
+      <div>
+        <div class="label">账户余额（元）</div>
+        <div class="value" id="pBalance">-</div>
+      </div>
+      <div class="stat-ico ico-green">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+      </div>
+    </div>
+    <div class="sub">可用于余额支付 · 支持原路退款</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top">
+      <div>
+        <div class="label">可用充电券（张）</div>
+        <div class="value" id="pCoupon">-</div>
+      </div>
+      <div class="stat-ico ico-amber">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+      </div>
+    </div>
+    <div class="sub">支付时可选择抵扣</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top">
+      <div>
+        <div class="label">充电中（单）</div>
+        <div class="value" id="pCharging">-</div>
+      </div>
+      <div class="stat-ico ico-blue">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+    </div>
+    <div class="sub">当前进行中的订单</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>快捷服务</h3></div>
+  <div class="me-grid">
+    <a class="me-entry" href="/me#vehicles"><span class="me-icon">🚗</span>我的车辆</a>
+    <a class="me-entry" href="/me#coupons"><span class="me-icon">🎟️</span>充电券</a>
+    <a class="me-entry" href="/orders?status=充电中"><span class="me-icon">⚡</span>充电中</a>
+    <a class="me-entry" href="/orders?status=未支付"><span class="me-icon">💰</span>待支付</a>
+    <a class="me-entry" href="/stations"><span class="me-icon">🏢</span>附近站点</a>
+  </div>
+</div>
+
+<div class="card" id="vehicles">
+  <div class="card-head">
+    <h3>我的车辆管理</h3>
+    <button class="btn btn-outline btn-sm" onclick="openVehicleAdd()">＋ 绑定新车</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>车牌号</th><th>品牌</th><th>车型</th><th>电池容量(kWh)</th><th>操作</th></tr>
+      </thead>
+      <tbody id="vehicleBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" id="coupons">
+  <div class="card-head"><h3>我的充电券</h3></div>
+  <div id="couponList" class="coupon-list"></div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3>最近充电记录</h3>
+    <a class="btn-link green" href="/orders">查看全部 →</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>订单号</th><th>站点</th><th>桩编号</th><th>开始时间</th><th>电量(kWh)</th><th>金额(元)</th><th>状态</th></tr>
+      </thead>
+      <tbody id="myOrdersBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 编辑资料弹窗 -->
+<div class="modal-mask" id="profileModal">
+  <div class="modal" style="width:440px;">
+    <div class="modal-head">
+      <h3>编辑个人资料</h3>
+      <button class="modal-close" onclick="App.closeModal('profileModal')">×</button>
+    </div>
+    <form id="profileForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full">
+          <label>真实姓名</label>
+          <input type="text" id="editRealName" placeholder="请输入真实姓名">
+          <div class="err-msg" id="editNameErr"></div>
+        </div>
+        <div class="form-item full">
+          <label>手机号码</label>
+          <input type="tel" id="editPhone" maxlength="11" placeholder="11 位手机号">
+          <div class="err-msg" id="editPhoneErr"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('profileModal')">取消</button>
+        <button type="submit" class="btn btn-primary">保存修改</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 修改密码弹窗 -->
+<div class="modal-mask" id="passwordModal">
+  <div class="modal" style="width:440px;">
+    <div class="modal-head">
+      <h3>修改登录密码</h3>
+      <button class="modal-close" onclick="App.closeModal('passwordModal')">×</button>
+    </div>
+    <form id="passwordForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full">
+          <label>原密码</label>
+          <input type="password" id="oldPw" placeholder="请输入当前登录密码">
+          <div class="err-msg" id="oldPwErr"></div>
+        </div>
+        <div class="form-item full">
+          <label>新密码</label>
+          <input type="password" id="newPw" placeholder="至少 6 位，且不能与原密码相同">
+          <div class="err-msg" id="newPwErr"></div>
+        </div>
+        <div class="form-item full">
+          <label>确认新密码</label>
+          <input type="password" id="newPw2" placeholder="再次输入新密码">
+          <div class="err-msg" id="newPw2Err"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('passwordModal')">取消</button>
+        <button type="submit" class="btn btn-primary">确认修改</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 账户充值弹窗 -->
+<div class="modal-mask" id="rechargeModal">
+  <div class="modal" style="width:440px;">
+    <div class="modal-head">
+      <h3>账户余额充值</h3>
+      <button class="modal-close" onclick="App.closeModal('rechargeModal')">×</button>
+    </div>
+    <form id="rechargeForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full">
+          <label>快捷金额</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-gray btn-sm" onclick="setRecharge(50)">¥50</button>
+            <button type="button" class="btn btn-gray btn-sm" onclick="setRecharge(100)">¥100</button>
+            <button type="button" class="btn btn-gray btn-sm" onclick="setRecharge(200)">¥200</button>
+            <button type="button" class="btn btn-gray btn-sm" onclick="setRecharge(500)">¥500</button>
+          </div>
+        </div>
+        <div class="form-item full">
+          <label>充值金额（元，1 ~ 5000）</label>
+          <input type="number" id="rechargeAmt" step="0.01" min="1" max="5000" value="100">
+          <div class="err-msg" id="rechargeErr"></div>
+        </div>
+        <div class="form-item full">
+          <label>充值方式</label>
+          <select id="rechargeMethod">
+            <option value="微信">微信支付（模拟）</option>
+            <option value="支付宝">支付宝（模拟）</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('rechargeModal')">取消</button>
+        <button type="submit" class="btn btn-primary">确认充值</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 车辆新增/编辑弹窗 -->
+<div class="modal-mask" id="vehicleModal">
+  <div class="modal" style="width:460px;">
+    <div class="modal-head">
+      <h3 id="vehModalTitle">绑定新车</h3>
+      <button class="modal-close" onclick="App.closeModal('vehicleModal')">×</button>
+    </div>
+    <form id="vehicleForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full">
+          <label>车牌号</label>
+          <input type="text" id="vPlate" placeholder="如：豫A12345">
+          <div class="err-msg" id="vPlateErr"></div>
+        </div>
+        <div class="form-item">
+          <label>品牌</label>
+          <input type="text" id="vBrand" placeholder="如：比亚迪">
+          <div class="err-msg" id="vBrandErr"></div>
+        </div>
+        <div class="form-item">
+          <label>车型</label>
+          <input type="text" id="vModel" placeholder="如：海豚 / Model 3">
+        </div>
+        <div class="form-item full">
+          <label>电池容量（kWh）</label>
+          <input type="number" id="vCap" step="0.1" min="1" max="200" value="50">
+          <div class="err-msg" id="vCapErr"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('vehicleModal')">取消</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+let myProfile = null;
+let vehicleMap = {};
+let editVehicleId = null;
+
+async function loadProfile() {
+  const res = await App.api("/api/me/profile");
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const d = res.data;
+  myProfile = d;
+  document.getElementById("avatar").textContent = (d.real_name || d.username || "?").slice(0, 1);
+  document.getElementById("pName").textContent = d.real_name;
+  document.getElementById("pMeta").textContent = `用户名：${d.username} · 手机号：${d.phone} · ${d.role === 'admin' ? '系统管理员' : '普通用户'}`;
+  document.getElementById("pBalance").textContent = "¥" + App.money(d.balance);
+  document.getElementById("pCoupon").textContent = d.coupon_unused;
+  document.getElementById("pCharging").textContent = d.charging_cnt;
+}
+
+function openProfileModal() {
+  if (!myProfile) return;
+  App.clearErrors("profileForm");
+  document.getElementById("editRealName").value = myProfile.real_name || "";
+  document.getElementById("editPhone").value = myProfile.phone || "";
+  App.openModal("profileModal");
+}
+
+document.getElementById("profileForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const real_name = document.getElementById("editRealName").value.trim();
+  const phone = document.getElementById("editPhone").value.trim();
+  let ok = true;
+  document.getElementById("editNameErr").textContent = real_name ? "" : (ok = false, "姓名不能为空");
+  document.getElementById("editPhoneErr").textContent = /^1[3-9][0-9]{9}$/.test(phone) ? "" : (ok = false, "手机号格式不正确");
+  if (!ok) return;
+  const res = await App.api("/api/me/profile", "PUT", { real_name, phone });
+  if (res.code === 0) {
+    App.toast(res.msg, "success");
+    App.closeModal("profileModal");
+    loadProfile();
+  } else App.toast(res.msg, "error");
+});
+
+function openPasswordModal() {
+  document.getElementById("passwordForm").reset();
+  App.clearErrors("passwordForm");
+  App.openModal("passwordModal");
+}
+
+document.getElementById("passwordForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const old_password = document.getElementById("oldPw").value.trim();
+  const new_password = document.getElementById("newPw").value.trim();
+  const new_password2 = document.getElementById("newPw2").value.trim();
+  let ok = true;
+  document.getElementById("oldPwErr").textContent = old_password ? "" : (ok = false, "请输入原密码");
+  document.getElementById("newPwErr").textContent = new_password.length >= 6 ? "" : (ok = false, "新密码至少 6 位");
+  document.getElementById("newPw2Err").textContent = (new_password && new_password === new_password2) ? "" : (ok = false, "两次新密码不一致");
+  if (!ok) return;
+  const res = await App.api("/api/me/password", "PUT", { old_password, new_password });
+  if (res.code === 0) {
+    App.toast(res.msg, "success");
+    App.closeModal("passwordModal");
+  } else App.toast(res.msg, "error");
+});
+
+function openRechargeModal() {
+  App.clearErrors("rechargeForm");
+  document.getElementById("rechargeAmt").value = "100";
+  App.openModal("rechargeModal");
+}
+function setRecharge(v) {
+  document.getElementById("rechargeAmt").value = v;
+}
+
+document.getElementById("rechargeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const amount = Number(document.getElementById("rechargeAmt").value);
+  const method = document.getElementById("rechargeMethod").value;
+  if (!(amount >= 1 && amount <= 5000)) {
+    document.getElementById("rechargeErr").textContent = "请输入 1 ~ 5000 元之间的金额";
+    return;
+  }
+  const res = await App.api("/api/me/recharge", "POST", { amount, method });
+  if (res.code === 0) {
+    App.toast(res.msg, "success");
+    App.closeModal("rechargeModal");
+    loadProfile();
+  } else App.toast(res.msg, "error");
+});
+
+async function loadVehicles() {
+  const res = await App.api("/api/vehicles/mine");
+  const tbody = document.getElementById("vehicleBody");
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const rows = res.data || [];
+  vehicleMap = {};
+  rows.forEach(v => { vehicleMap[v.vehicle_id] = v; });
+  tbody.innerHTML = rows.map(v => `
+    <tr>
+      <td style="font-weight:700;">${App.esc(v.plate_no)}</td>
+      <td>${App.esc(v.brand)}</td>
+      <td>${App.esc(v.model || "-")}</td>
+      <td class="num">${v.battery_capacity ? App.money(v.battery_capacity) : "50.00"}</td>
+      <td>
+        <button class="btn-link" onclick="openVehicleEdit(${v.vehicle_id})">编辑</button>
+        <button class="btn-link danger" onclick="delVehicle(${v.vehicle_id})">解绑</button>
+      </td>
+    </tr>`).join("") || `<tr><td colspan="5" class="empty">尚未绑定车辆，点击右上角「绑定新车」添加</td></tr>`;
+}
+
+function openVehicleAdd() {
+  editVehicleId = null;
+  document.getElementById("vehModalTitle").textContent = "绑定新车";
+  document.getElementById("vehicleForm").reset();
+  document.getElementById("vCap").value = "50";
+  App.clearErrors("vehicleForm");
+  App.openModal("vehicleModal");
+}
+
+function openVehicleEdit(id) {
+  const v = vehicleMap[id];
+  if (!v) return;
+  editVehicleId = id;
+  document.getElementById("vehModalTitle").textContent = "编辑车辆信息";
+  App.clearErrors("vehicleForm");
+  document.getElementById("vPlate").value = v.plate_no || "";
+  document.getElementById("vBrand").value = v.brand || "";
+  document.getElementById("vModel").value = v.model || "";
+  document.getElementById("vCap").value = v.battery_capacity || 50;
+  App.openModal("vehicleModal");
+}
+
+document.getElementById("vehicleForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const plate_no = document.getElementById("vPlate").value.trim().toUpperCase();
+  const brand = document.getElementById("vBrand").value.trim();
+  const model = document.getElementById("vModel").value.trim();
+  const battery_capacity = Number(document.getElementById("vCap").value);
+  let ok = true;
+  document.getElementById("vPlateErr").textContent = (plate_no.length >= 6 && plate_no.length <= 10) ? "" : (ok = false, "车牌号需 6~10 位");
+  document.getElementById("vBrandErr").textContent = brand ? "" : (ok = false, "请填写车辆品牌");
+  document.getElementById("vCapErr").textContent = (battery_capacity > 0 && battery_capacity <= 200) ? "" : (ok = false, "电池容量须在 1~200 kWh");
+  if (!ok) return;
+  const url = editVehicleId ? `/api/vehicles/${editVehicleId}` : "/api/vehicles";
+  const method = editVehicleId ? "PUT" : "POST";
+  const res = await App.api(url, method, { plate_no, brand, model, battery_capacity });
+  if (res.code === 0) {
+    App.toast(res.msg, "success");
+    App.closeModal("vehicleModal");
+    loadVehicles();
+  } else App.toast(res.msg, "error");
+});
+
+async function delVehicle(id) {
+  if (!confirm("确认解绑该车辆？")) return;
+  const res = await App.api(`/api/vehicles/${id}`, "DELETE");
+  if (res.code === 0) { App.toast(res.msg, "success"); loadVehicles(); }
+  else App.toast(res.msg, "error");
+}
+
+async function loadCoupons() {
+  const res = await App.api("/api/me/coupons");
+  const box = document.getElementById("couponList");
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  box.innerHTML = (res.data || []).map(c => {
+    const inactive = c.status !== "未使用";
+    return `
+    <div class="coupon-item ${inactive ? 'inactive' : ''}">
+      <div class="coupon-left">
+        <div class="coupon-discount">¥${App.money(c.discount)}</div>
+        <div class="coupon-threshold">满 ${App.money(c.threshold)} 可用</div>
+      </div>
+      <div class="coupon-right">
+        <div class="coupon-title">${App.esc(c.title)}</div>
+        <div class="muted">有效期至 ${c.expire_time}</div>
+      </div>
+      ${App.badge(c.status)}
+    </div>`;
+  }).join("") || `<div class="empty" style="grid-column:1/-1;">暂无充电券</div>`;
+}
+
+function meEstimate(o) {
+  const start = o.start_time ? new Date(String(o.start_time).replace(' ', 'T')) : null;
+  if (!start) return App.money(o.energy_kwh);
+  const sec = Math.max(0, (Date.now() - start.getTime()) / 1000);
+  const power = Number(o.power_kw || 0);
+  const cap = Number(o.battery_capacity || 0) || 50;
+  return App.money(Math.min(power * sec / 3600, cap));
+}
+
+async function loadMyOrders() {
+  const res = await App.api("/api/orders");
+  const tbody = document.getElementById("myOrdersBody");
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  tbody.innerHTML = (res.data || []).slice(0, 8).map(o => `
+    <tr>
+      <td class="num" style="font-weight:600;">${App.esc(o.order_no)}</td>
+      <td>${App.esc(o.station_name)}</td>
+      <td style="font-weight:600;">${App.esc(o.pile_no)}</td>
+      <td class="num">${(o.start_time || "").slice(0, 16)}</td>
+      <td class="num">${o.status === "充电中" ? meEstimate(o) : App.money(o.energy_kwh)}</td>
+      <td class="num">¥${App.money(o.amount)}</td>
+      <td>${App.badge(o.status)}</td>
+    </tr>`).join("") || `<tr><td colspan="7" class="empty">暂无充电记录</td></tr>`;
+}
+
+loadProfile();
+loadVehicles();
+loadCoupons();
+loadMyOrders();
+</script>
+{% endblock %}

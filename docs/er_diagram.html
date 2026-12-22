@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>新能源汽车充电服务管理系统 E-R 图</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; background: #f3f6f4; margin: 0; padding: 24px; }
+  h1 { text-align: center; color: #15803d; }
+  .legend { text-align: center; color: #6b7280; margin-bottom: 16px; }
+  svg { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); display: block; margin: 0 auto; }
+  .entity { fill: #f0fdf4; stroke: #16a34a; stroke-width: 1.5; }
+  .entity-title { fill: #15803d; font-weight: bold; font-size: 14px; }
+  .attr { font-size: 11px; fill: #374151; }
+  .line { stroke: #6b7280; stroke-width: 1.5; fill: none; }
+  .rlabel { font-size: 12px; fill: #dc2626; font-weight: bold; }
+  table { border-collapse: collapse; width: 1100px; margin: 24px auto; background: #fff; }
+  th, td { border: 1px solid #e5e7eb; padding: 8px 12px; font-size: 13px; }
+  th { background: #f9fafb; }
+</style>
+</head>
+<body>
+<h1>新能源汽车充电服务管理系统 E-R 图</h1>
+<div class="legend">实线表示外键关联；“1”为一方，“N”为多方，联系均为一对多（1 : N）</div>
+
+<svg width="1100" height="720" viewBox="0 0 1100 720">
+  <!-- 关系连线 -->
+  <!-- sys_user 1 - N vehicle -->
+  <path class="line" d="M210 180 L210 280" />
+  <text class="rlabel" x="196" y="235">1</text>
+  <text class="rlabel" x="216" y="275">N</text>
+  <!-- sys_user 1 - N charge_order -->
+  <path class="line" d="M300 120 L820 280" />
+  <text class="rlabel" x="430" y="150">1</text>
+  <text class="rlabel" x="780" y="268">N</text>
+  <!-- sys_user 1 - N fault_report -->
+  <path class="line" d="M210 180 L500 520" />
+  <text class="rlabel" x="300" y="330">1</text>
+  <text class="rlabel" x="470" y="505">N</text>
+  <!-- sys_user 1 - N coupon -->
+  <path class="line" d="M120 150 L60 480" />
+  <text class="rlabel" x="90" y="300">1</text>
+  <text class="rlabel" x="66" y="470">N</text>
+  <!-- station 1 - N pile -->
+  <path class="line" d="M590 180 L590 280" />
+  <text class="rlabel" x="576" y="235">1</text>
+  <text class="rlabel" x="596" y="275">N</text>
+  <!-- pile 1 - N charge_order -->
+  <path class="line" d="M680 340 L820 340" />
+  <text class="rlabel" x="700" y="330">1</text>
+  <text class="rlabel" x="806" y="330">N</text>
+  <!-- vehicle 1 - N charge_order -->
+  <path class="line" d="M300 340 L820 360" />
+  <text class="rlabel" x="430" y="345">1</text>
+  <text class="rlabel" x="806" y="375">N</text>
+  <!-- charge_order 1 - N payment -->
+  <path class="line" d="M910 400 L1000 480" />
+  <text class="rlabel" x="930" y="430">1</text>
+  <text class="rlabel" x="990" y="470">N</text>
+  <!-- pile 1 - N fault_report -->
+  <path class="line" d="M590 400 L590 520" />
+  <text class="rlabel" x="576" y="460">1</text>
+  <text class="rlabel" x="596" y="515">N</text>
+  <!-- fault_report 1 - N maintenance -->
+  <path class="line" d="M500 590 L360 590" />
+  <text class="rlabel" x="470" y="580">1</text>
+  <text class="rlabel" x="380" y="580">N</text>
+
+  <!-- 实体：sys_user -->
+  <rect class="entity" x="120" y="60" width="180" height="120" rx="8"/>
+  <text class="entity-title" x="135" y="84">sys_user 用户表</text>
+  <text class="attr" x="135" y="108">PK user_id 用户编号</text>
+  <text class="attr" x="135" y="128">username 登录名(唯一)</text>
+  <text class="attr" x="135" y="148">role 角色 / balance 余额</text>
+  <text class="attr" x="135" y="168">phone 手机号(唯一)</text>
+
+  <!-- 实体：station -->
+  <rect class="entity" x="500" y="60" width="180" height="120" rx="8"/>
+  <text class="entity-title" x="515" y="84">station 充电站</text>
+  <text class="attr" x="515" y="108">PK station_id 站点编号</text>
+  <text class="attr" x="515" y="128">name 名称 / city 城市</text>
+  <text class="attr" x="515" y="148">address 地址</text>
+  <text class="attr" x="515" y="168">status 站点状态</text>
+
+  <!-- 实体：vehicle -->
+  <rect class="entity" x="120" y="280" width="180" height="100" rx="8"/>
+  <text class="entity-title" x="135" y="304">vehicle 车辆</text>
+  <text class="attr" x="135" y="328">PK vehicle_id</text>
+  <text class="attr" x="135" y="348">FK user_id → sys_user</text>
+  <text class="attr" x="135" y="368">plate_no 车牌(唯一)</text>
+
+  <!-- 实体：pile -->
+  <rect class="entity" x="500" y="280" width="180" height="120" rx="8"/>
+  <text class="entity-title" x="515" y="304">pile 充电桩</text>
+  <text class="attr" x="515" y="328">PK pile_id 桩编号</text>
+  <text class="attr" x="515" y="348">FK station_id → station</text>
+  <text class="attr" x="515" y="368">pile_type 类型 / status 状态</text>
+  <text class="attr" x="515" y="388">power_kw 功率 / price 电价</text>
+
+  <!-- 实体：charge_order -->
+  <rect class="entity" x="820" y="260" width="190" height="140" rx="8"/>
+  <text class="entity-title" x="835" y="284">charge_order 订单</text>
+  <text class="attr" x="835" y="308">PK order_id / order_no</text>
+  <text class="attr" x="835" y="328">FK user_id → sys_user</text>
+  <text class="attr" x="835" y="348">FK pile_id → pile</text>
+  <text class="attr" x="835" y="368">FK vehicle_id → vehicle</text>
+  <text class="attr" x="835" y="388">energy_kwh / amount / status</text>
+
+  <!-- 实体：payment -->
+  <rect class="entity" x="920" y="480" width="160" height="100" rx="8"/>
+  <text class="entity-title" x="935" y="504">payment 支付</text>
+  <text class="attr" x="935" y="528">PK pay_id</text>
+  <text class="attr" x="935" y="548">FK order_id → order</text>
+  <text class="attr" x="935" y="568">pay_method / amount</text>
+
+  <!-- 实体：fault_report -->
+  <rect class="entity" x="500" y="520" width="180" height="100" rx="8"/>
+  <text class="entity-title" x="515" y="544">fault_report 故障</text>
+  <text class="attr" x="515" y="568">PK report_id</text>
+  <text class="attr" x="515" y="588">FK pile_id → pile</text>
+  <text class="attr" x="515" y="608">FK user_id → sys_user</text>
+
+  <!-- 实体：maintenance -->
+  <rect class="entity" x="180" y="540" width="180" height="100" rx="8"/>
+  <text class="entity-title" x="195" y="564">maintenance 维修</text>
+  <text class="attr" x="195" y="588">PK maint_id</text>
+  <text class="attr" x="195" y="608">FK report_id → fault</text>
+  <text class="attr" x="195" y="628">worker / cost</text>
+
+  <!-- 实体：coupon -->
+  <rect class="entity" x="0" y="480" width="150" height="100" rx="8"/>
+  <text class="entity-title" x="15" y="504">coupon 优惠券</text>
+  <text class="attr" x="15" y="528">PK coupon_id</text>
+  <text class="attr" x="15" y="548">FK user_id → sys_user</text>
+  <text class="attr" x="15" y="568">discount / status</text>
+</svg>
+
+<table>
+  <thead><tr><th>实体（表）</th><th>联系</th><th>关联实体</th><th>外键字段</th></tr></thead>
+  <tbody>
+    <tr><td>vehicle 车辆</td><td>1 : N</td><td>sys_user 用户</td><td>user_id</td></tr>
+    <tr><td>pile 充电桩</td><td>1 : N</td><td>station 充电站</td><td>station_id</td></tr>
+    <tr><td>charge_order 订单</td><td>1 : N</td><td>sys_user 用户</td><td>user_id</td></tr>
+    <tr><td>charge_order 订单</td><td>1 : N</td><td>pile 充电桩</td><td>pile_id</td></tr>
+    <tr><td>charge_order 订单</td><td>1 : N</td><td>vehicle 车辆</td><td>vehicle_id</td></tr>
+    <tr><td>payment 支付记录</td><td>1 : N</td><td>charge_order 订单</td><td>order_id</td></tr>
+    <tr><td>fault_report 故障上报</td><td>1 : N</td><td>pile 充电桩</td><td>pile_id</td></tr>
+    <tr><td>fault_report 故障上报</td><td>1 : N</td><td>sys_user 用户</td><td>user_id</td></tr>
+    <tr><td>maintenance 维修记录</td><td>1 : N</td><td>fault_report 故障上报</td><td>report_id</td></tr>
+    <tr><td>coupon 优惠券</td><td>1 : N</td><td>sys_user 用户</td><td>user_id</td></tr>
+  </tbody>
+</table>
+</body>
+</html>

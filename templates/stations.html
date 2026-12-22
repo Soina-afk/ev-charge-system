@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}充电站管理 - 充电服务管理系统{% endblock %}
+{% block heading %}{{ '充电站管理' if me.role == 'admin' else '附近充电站' }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="filter-bar">
+    <div class="form-item">
+      <label>关键词（名称 / 地址）</label>
+      <input type="text" id="fKeyword" placeholder="输入站点名称或地址">
+    </div>
+    <div class="form-item">
+      <label>所在城市</label>
+      <input type="text" id="fCity" placeholder="如：新乡">
+    </div>
+    <button class="btn btn-primary" onclick="loadList()">查询</button>
+    <button class="btn btn-gray" onclick="resetFilter()">重置</button>
+    <button class="btn btn-outline" data-admin onclick="openAdd()" style="margin-left:auto;">＋ 新增站点</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>编号</th><th>站点名称</th><th>城市</th><th>地址</th>
+          <th>运营方</th><th>营业时间</th><th>状态</th><th>空闲 / 总桩</th><th>{% if me.role == 'admin' %}操作{% else %}去充电{% endif %}</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 新增 / 编辑弹窗 -->
+<div class="modal-mask" id="stationModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">新增站点</h3>
+      <button class="modal-close" onclick="App.closeModal('stationModal')">×</button>
+    </div>
+    <form id="stationForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item">
+          <label>站点名称</label>
+          <input type="text" id="name" placeholder="如：平原路快充站">
+          <div class="err-msg" id="nameErr"></div>
+        </div>
+        <div class="form-item">
+          <label>所在城市</label>
+          <input type="text" id="city" placeholder="如：新乡">
+          <div class="err-msg" id="cityErr"></div>
+        </div>
+        <div class="form-item full">
+          <label>详细地址</label>
+          <input type="text" id="address" placeholder="街道门牌号">
+          <div class="err-msg" id="addressErr"></div>
+        </div>
+        <div class="form-item">
+          <label>运营方</label>
+          <input type="text" id="operator" placeholder="选填">
+        </div>
+        <div class="form-item">
+          <label>营业开始时间</label>
+          <input type="time" id="openTime" value="00:00">
+        </div>
+        <div class="form-item full">
+          <label>站点状态</label>
+          <select id="status">
+            <option value="营业">营业</option>
+            <option value="维护">维护</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('stationModal')">取消</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+let editId = null;
+let stationMap = {};
+
+async function loadList() {
+  const keyword = document.getElementById("fKeyword").value.trim();
+  const city = document.getElementById("fCity").value.trim();
+  const res = await App.api(`/api/stations?keyword=${encodeURIComponent(keyword)}&city=${encodeURIComponent(city)}`);
+  const tbody = document.getElementById("tbody");
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const rows = res.data || [];
+  stationMap = {};
+  rows.forEach(s => { stationMap[s.station_id] = s; });
+
+  tbody.innerHTML = rows.map(s => `
+    <tr>
+      <td class="num">#${s.station_id}</td>
+      <td style="font-weight:600;">${App.esc(s.name)}</td>
+      <td>${App.esc(s.city)}</td>
+      <td class="cell-clip" title="${App.esc(s.address)}">${App.esc(s.address)}</td>
+      <td>${App.esc(s.operator || "-")}</td>
+      <td class="num">${s.open_time ? String(s.open_time).slice(0, 5) : "-"}</td>
+      <td>${App.badge(s.status)}</td>
+      <td class="num"><strong style="color:var(--brand-dark);">${s.free_count}</strong> / ${s.pile_count}</td>
+      {% if me.role == 'admin' %}
+      <td>
+        <button class="btn-link" onclick="openEdit(${s.station_id})">编辑</button>
+        <button class="btn-link danger" onclick="delStation(${s.station_id})">删除</button>
+      </td>
+      {% else %}
+      <td>${s.status === '营业' && s.free_count > 0
+        ? `<a class="btn btn-outline btn-sm" href="/orders?station_id=${s.station_id}">去充电</a>`
+        : `<span class="muted">不可用</span>`}</td>
+      {% endif %}
+    </tr>`).join("") || `<tr><td colspan="9" class="empty">暂无符合条件的站点</td></tr>`;
+}
+
+function resetFilter() {
+  document.getElementById("fKeyword").value = "";
+  document.getElementById("fCity").value = "";
+  loadList();
+}
+
+function fillForm(s) {
+  document.getElementById("name").value = s.name || "";
+  document.getElementById("city").value = s.city || "";
+  document.getElementById("address").value = s.address || "";
+  document.getElementById("operator").value = s.operator || "";
+  document.getElementById("openTime").value = s.open_time ? String(s.open_time).slice(0, 5) : "00:00";
+  document.getElementById("status").value = s.status || "营业";
+}
+
+function openAdd() {
+  editId = null;
+  document.getElementById("modalTitle").textContent = "新增站点";
+  document.getElementById("stationForm").reset();
+  App.clearErrors("stationForm");
+  fillForm({});
+  App.openModal("stationModal");
+}
+
+function openEdit(id) {
+  const s = stationMap[id];
+  if (!s) return;
+  editId = id;
+  document.getElementById("modalTitle").textContent = "编辑站点";
+  App.clearErrors("stationForm");
+  fillForm(s);
+  App.openModal("stationModal");
+}
+
+document.getElementById("stationForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = document.getElementById("name").value.trim();
+  const city = document.getElementById("city").value.trim();
+  const address = document.getElementById("address").value.trim();
+  let valid = true;
+  const setErr = (id, msg) => { document.getElementById(id).textContent = msg; if (msg) valid = false; };
+  setErr("nameErr", name ? "" : "站点名称不能为空");
+  setErr("cityErr", city ? "" : "所在城市不能为空");
+  setErr("addressErr", address ? "" : "详细地址不能为空");
+  if (!valid) return;
+
+  const rawTime = document.getElementById("openTime").value || "00:00";
+  const body = {
+    name, city, address,
+    operator: document.getElementById("operator").value.trim(),
+    open_time: rawTime.length === 5 ? rawTime + ":00" : rawTime,
+    status: document.getElementById("status").value
+  };
+  const url = editId ? `/api/stations/${editId}` : "/api/stations";
+  const method = editId ? "PUT" : "POST";
+  const res = await App.api(url, method, body);
+  if (res.code === 0) {
+    App.toast(res.msg, "success");
+    App.closeModal("stationModal");
+    loadList();
+  } else App.toast(res.msg, "error");
+});
+
+async function delStation(id) {
+  if (!confirm("确认删除该站点？其下充电桩与关联记录将一并删除。")) return;
+  const res = await App.api(`/api/stations/${id}`, "DELETE");
+  if (res.code === 0) { App.toast(res.msg, "success"); loadList(); }
+  else App.toast(res.msg, "error");
+}
+
+document.getElementById("fKeyword").addEventListener("keydown", e => { if (e.key === "Enter") loadList(); });
+document.getElementById("fCity").addEventListener("keydown", e => { if (e.key === "Enter") loadList(); });
+loadList();
+</script>
+{% endblock %}

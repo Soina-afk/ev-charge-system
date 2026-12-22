@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}充电桩管理 - 充电服务管理系统{% endblock %}
+{% block heading %}充电桩管理{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="filter-bar">
+    <div class="form-item">
+      <label>所属站点</label>
+      <select id="fStation"><option value="">全部站点</option></select>
+    </div>
+    <div class="form-item">
+      <label>桩状态</label>
+      <select id="fStatus">
+        <option value="">全部状态</option>
+        <option>空闲</option><option>占用</option><option>故障</option><option>维护</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="loadList()">查询</button>
+    <button class="btn btn-gray" onclick="resetFilter()">重置</button>
+    <button class="btn btn-outline" data-admin onclick="openAdd()" style="margin-left:auto;">＋ 新增充电桩</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>编号</th><th>桩编号</th><th>所属站点</th><th>类型</th><th>功率(kW)</th>
+          <th>当前分时电价（电费+服务费）</th><th>状态</th><th>投用日期</th>{% if me.role == 'admin' %}<th>操作</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-mask" id="pileModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">新增充电桩</h3>
+      <button class="modal-close" onclick="App.closeModal('pileModal')">×</button>
+    </div>
+    <form id="pileForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item">
+          <label>所属站点</label>
+          <select id="stationId"></select>
+          <div class="err-msg" id="stationErr"></div>
+        </div>
+        <div class="form-item">
+          <label>桩编号</label>
+          <input type="text" id="pileNo" placeholder="如：A05">
+          <div class="err-msg" id="pileNoErr"></div>
+        </div>
+        <div class="form-item">
+          <label>充电类型</label>
+          <select id="pileType">
+            <option value="直流快充">直流快充</option>
+            <option value="交流慢充">交流慢充</option>
+          </select>
+        </div>
+        <div class="form-item">
+          <label>额定功率（kW）</label>
+          <input type="number" id="powerKw" step="0.01" min="0" placeholder="如：120">
+          <div class="err-msg" id="powerErr"></div>
+        </div>
+        <div class="form-item">
+          <label>电价（元/kWh）</label>
+          <input type="number" id="price" step="0.01" min="0" placeholder="如：1.20">
+          <div class="err-msg" id="priceErr"></div>
+        </div>
+        <div class="form-item">
+          <label>桩状态</label>
+          <select id="status">
+            <option>空闲</option><option>占用</option><option>故障</option><option>维护</option>
+          </select>
+        </div>
+        <div class="form-item full">
+          <label>投用日期</label>
+          <input type="date" id="installDate">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('pileModal')">取消</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+let editId = null;
+let pileMap = {};
+
+async function loadStations() {
+  const res = await App.api("/api/stations");
+  const stationOptions = res.data || [];
+  const opts = stationOptions.map(s => `<option value="${s.station_id}">${App.esc(s.name)}</option>`).join("");
+  document.getElementById("fStation").innerHTML = `<option value="">全部站点</option>` + opts;
+  document.getElementById("stationId").innerHTML = opts;
+}
+
+async function loadList() {
+  const stationId = document.getElementById("fStation").value;
+  const status = document.getElementById("fStatus").value;
+  const res = await App.api(`/api/piles?station_id=${encodeURIComponent(stationId)}&status=${encodeURIComponent(status)}`);
+  const tbody = document.getElementById("tbody");
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const rows = res.data || [];
+  pileMap = {};
+  rows.forEach(p => { pileMap[p.pile_id] = p; });
+
+  tbody.innerHTML = rows.map(p => `
+    <tr>
+      <td class="num">#${p.pile_id}</td>
+      <td style="font-weight:700;">${App.esc(p.pile_no)}</td>
+      <td>${App.esc(p.station_name)}</td>
+      <td>${p.pile_type === '直流快充'
+        ? '<span class="badge b-blue">直流快充</span>'
+        : '<span class="badge b-teal">交流慢充</span>'}</td>
+      <td class="num">${p.power_kw}</td>
+      <td class="num">
+        <strong>¥${App.money(p.current_price ?? p.price_per_kwh)}</strong>/kWh
+        <span class="badge ${p.tou_period==='峰时'?'b-red':p.tou_period==='谷时'?'b-green':'b-amber'}" style="margin-left:4px;">${App.esc(p.tou_period || '平时')}</span>
+        <div class="muted">电费 ¥${App.money(p.elec_price)} + 服务费 ¥${App.money(p.service_price)}</div>
+      </td>
+      <td>${App.badge(p.status)}</td>
+      <td class="num">${p.install_date || "-"}</td>
+      {% if me.role == 'admin' %}
+      <td>
+        <button class="btn-link" onclick="openEdit(${p.pile_id})">编辑</button>
+        <button class="btn-link danger" onclick="delPile(${p.pile_id})">删除</button>
+      </td>
+      {% endif %}
+    </tr>`).join("") || `<tr><td colspan="{% if me.role == 'admin' %}9{% else %}8{% endif %}" class="empty">暂无符合条件的充电桩</td></tr>`;
+}
+
+function resetFilter() {
+  document.getElementById("fStation").value = "";
+  document.getElementById("fStatus").value = "";
+  loadList();
+}
+
+function fillForm(p) {
+  const stationSel = document.getElementById("stationId");
+  stationSel.value = p.station_id || (stationSel.options[0] ? stationSel.options[0].value : "");
+  document.getElementById("pileNo").value = p.pile_no || "";
+  document.getElementById("pileType").value = p.pile_type || "直流快充";
+  document.getElementById("powerKw").value = p.power_kw || "";
+  document.getElementById("price").value = p.price_per_kwh || "";
+  document.getElementById("status").value = p.status || "空闲";
+  document.getElementById("installDate").value = p.install_date || "";
+}
+
+function openAdd() {
+  editId = null;
+  document.getElementById("modalTitle").textContent = "新增充电桩";
+  document.getElementById("pileForm").reset();
+  App.clearErrors("pileForm");
+  fillForm({});
+  App.openModal("pileModal");
+}
+
+function openEdit(id) {
+  const p = pileMap[id];
+  if (!p) return;
+  editId = id;
+  document.getElementById("modalTitle").textContent = "编辑充电桩";
+  App.clearErrors("pileForm");
+  fillForm(p);
+  App.openModal("pileModal");
+}
+
+document.getElementById("pileForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const stationId = document.getElementById("stationId").value;
+  const pileNo = document.getElementById("pileNo").value.trim();
+  const power = Number(document.getElementById("powerKw").value);
+  const price = Number(document.getElementById("price").value);
+  let valid = true;
+  const setErr = (id, msg) => { document.getElementById(id).textContent = msg; if (msg) valid = false; };
+  setErr("stationErr", stationId ? "" : "请选择所属站点");
+  setErr("pileNoErr", pileNo ? "" : "桩编号不能为空");
+  setErr("powerErr", power > 0 ? "" : "功率必须大于 0");
+  setErr("priceErr", price > 0 ? "" : "电价必须大于 0");
+  if (!valid) return;
+
+  const body = {
+    station_id: stationId, pile_no: pileNo,
+    pile_type: document.getElementById("pileType").value,
+    power_kw: power, price_per_kwh: price,
+    status: document.getElementById("status").value,
+    install_date: document.getElementById("installDate").value || null
+  };
+  const url = editId ? `/api/piles/${editId}` : "/api/piles";
+  const method = editId ? "PUT" : "POST";
+  const res = await App.api(url, method, body);
+  if (res.code === 0) { App.toast(res.msg, "success"); App.closeModal("pileModal"); loadList(); }
+  else App.toast(res.msg, "error");
+});
+
+async function delPile(id) {
+  if (!confirm("确认删除该充电桩？")) return;
+  const res = await App.api(`/api/piles/${id}`, "DELETE");
+  if (res.code === 0) { App.toast(res.msg, "success"); loadList(); }
+  else App.toast(res.msg, "error");
+}
+
+loadStations().then(loadList);
+</script>
+{% endblock %}

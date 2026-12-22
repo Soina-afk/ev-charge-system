@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}{{ '数据仪表盘' if me.role == 'admin' else '首页' }} - 充电服务管理系统{% endblock %}
+{% block heading %}{{ '数据仪表盘' if me.role == 'admin' else '首页' }}{% endblock %}
+
+{% block content %}
+{% if me.role == 'admin' %}
+<div class="stat-grid" id="statGrid">
+  <a class="stat-card" href="/users">
+    <div class="stat-top">
+      <div>
+        <div class="label">注册用户</div>
+        <div class="value" id="stUsers">-</div>
+      </div>
+      <div class="stat-ico ico-blue">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      </div>
+    </div>
+    <div class="sub">平台累计用户 →</div>
+  </a>
+  <a class="stat-card" href="/stations">
+    <div class="stat-top">
+      <div>
+        <div class="label">充电站</div>
+        <div class="value" id="stStations">-</div>
+      </div>
+      <div class="stat-ico ico-green">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+      </div>
+    </div>
+    <div class="sub">接入充电站点 →</div>
+  </a>
+  <a class="stat-card" href="/piles">
+    <div class="stat-top">
+      <div>
+        <div class="label">充电桩</div>
+        <div class="value" id="stPiles">-</div>
+      </div>
+      <div class="stat-ico ico-teal">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </div>
+    </div>
+    <div class="sub">接入充电桩总数 →</div>
+  </a>
+  <a class="stat-card" href="/orders">
+    <div class="stat-top">
+      <div>
+        <div class="label">充电订单</div>
+        <div class="value" id="stOrders">-</div>
+      </div>
+      <div class="stat-ico ico-purple">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </div>
+    </div>
+    <div class="sub">累计充电订单 →</div>
+  </a>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3>运营概况与实时分时电价</h3>
+    <span id="touBadge" class="badge b-amber">加载中...</span>
+  </div>
+  <div class="stat-grid" style="margin-bottom:0;">
+    <div class="stat-card compact">
+      <div class="label">累计充电量</div>
+      <div class="value" id="stEnergy">-</div>
+      <div class="sub">单位：kWh</div>
+    </div>
+    <div class="stat-card compact">
+      <div class="label">累计营收</div>
+      <div class="value" style="color:var(--brand-dark);" id="stRevenue">-</div>
+      <div class="sub">已支付订单总额</div>
+    </div>
+    <div class="stat-card compact">
+      <div class="label">当前空闲桩</div>
+      <div class="value" style="color:var(--teal);" id="stFreePiles">-</div>
+      <div class="sub">立即可用充电桩</div>
+    </div>
+    <div class="stat-card compact">
+      <div class="label">待处理故障 / 维修支出</div>
+      <div class="value" style="color:var(--danger);" id="stPendingFaults">-</div>
+      <div class="sub"><a href="/faults" style="color:var(--danger);font-weight:600;" id="stMaintSub">前往处理 →</a></div>
+    </div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-bottom:20px;">
+  <div class="card" style="margin-bottom:0;">
+    <div class="card-head"><h3>近期营收趋势（已支付订单）</h3></div>
+    <div id="revChart" style="display:flex;align-items:flex-end;gap:14px;height:180px;padding:12px 6px 6px;"></div>
+  </div>
+  <div class="card" style="margin-bottom:0;">
+    <div class="card-head"><h3>订单状态分布</h3></div>
+    <div id="orderStatusChart" style="display:flex;flex-direction:column;gap:12px;padding-top:8px;"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h3>各站点充电桩分布与利用率</h3></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>编号</th><th>站点名称</th><th>站点状态</th><th>充电桩总数</th><th>空闲桩数</th><th>当前利用率</th></tr>
+      </thead>
+      <tbody id="stationStatsBody"></tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="home-banner">
+  <div>
+    <h2>您好，{{ me.real_name or me.username }} 👋</h2>
+    <p>欢迎使用新能源汽车充电服务平台，实时查看峰平谷分时电价与空闲充电桩，安全支付、轻松出行。</p>
+  </div>
+  <a class="banner-cta" href="/orders?action=new">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    立即扫码充电
+  </a>
+</div>
+
+<!-- 实时分时电价卡片 -->
+<div class="card" id="touCard">
+  <div class="card-head">
+    <h3>实时分时电价参考</h3>
+    <span id="userTouBadge" class="badge b-amber">加载中...</span>
+  </div>
+  <div class="stat-grid three" style="margin-bottom:0;">
+    <div class="stat-card compact">
+      <div class="label">谷时（00:00-08:00）</div>
+      <div class="value" style="font-size:22px;color:var(--brand-dark);">¥0.38<span style="font-size:13px;font-weight:500;">/kWh</span></div>
+      <div class="sub">基础电费 · 夜间最划算</div>
+    </div>
+    <div class="stat-card compact">
+      <div class="label">平时（08-12 / 14-18 / 22-24）</div>
+      <div class="value" style="font-size:22px;color:var(--amber);">¥0.68<span style="font-size:13px;font-weight:500;">/kWh</span></div>
+      <div class="sub">基础电费 · 日常标准价</div>
+    </div>
+    <div class="stat-card compact">
+      <div class="label">峰时（12-14 / 18-22）</div>
+      <div class="value" style="font-size:22px;color:var(--danger);">¥1.02<span style="font-size:13px;font-weight:500;">/kWh</span></div>
+      <div class="sub">基础电费 · 另加服务费 ¥0.28~0.46</div>
+    </div>
+  </div>
+</div>
+
+<div class="quick-grid">
+  <a class="quick-card" href="/stations">
+    <div class="quick-ico ico-green">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+    </div>
+    <div>
+      <div class="quick-title">附近站点</div>
+      <div class="quick-sub">查询实时空闲桩位与电价</div>
+    </div>
+  </a>
+  <a class="quick-card" href="/orders">
+    <div class="quick-ico ico-blue">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    </div>
+    <div>
+      <div class="quick-title">我的订单</div>
+      <div class="quick-sub">电费明细与安全支付</div>
+    </div>
+  </a>
+  <a class="quick-card" href="/me">
+    <div class="quick-ico ico-purple">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </div>
+    <div>
+      <div class="quick-title">个人中心</div>
+      <div class="quick-sub">改密 / 充值 / 车辆管理</div>
+    </div>
+  </a>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3>推荐充电站</h3>
+    <a class="btn-link green" href="/stations">查看全部 →</a>
+  </div>
+  <div id="homeStationList" class="station-grid"></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block script %}
+{% if me.role == 'admin' %}
+<script>
+async function loadStats() {
+  const res = await App.api("/api/stats");
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const d = res.data;
+  document.getElementById("stUsers").textContent = d.total_users;
+  document.getElementById("stStations").textContent = d.total_stations;
+  document.getElementById("stPiles").textContent = d.total_piles;
+  document.getElementById("stOrders").textContent = d.total_orders;
+  document.getElementById("stEnergy").textContent = App.money(d.energy);
+  document.getElementById("stRevenue").textContent = "¥" + App.money(d.revenue);
+  document.getElementById("stFreePiles").textContent = d.free_piles ?? "-";
+  document.getElementById("stPendingFaults").textContent = d.pending_faults ?? "-";
+  document.getElementById("stMaintSub").textContent = `累计维修 ¥${App.money(d.maint_cost)} · 前往处理 →`;
+
+  if (d.pricing) {
+    const tb = document.getElementById("touBadge");
+    tb.textContent = `当前${d.pricing.period} · 快充参考 ¥${App.money(d.pricing.total_price)}/kWh`;
+    tb.className = "badge " + (d.pricing.period === "峰时" ? "b-red" : d.pricing.period === "谷时" ? "b-green" : "b-amber");
+  }
+
+  // 营收趋势柱状图
+  const revBox = document.getElementById("revChart");
+  const dr = d.daily_revenue || [];
+  if (!dr.length) {
+    revBox.innerHTML = `<div class="empty" style="width:100%;">暂无已支付订单数据</div>`;
+  } else {
+    const maxRev = Math.max(...dr.map(x => Number(x.revenue || 0)), 1);
+    revBox.innerHTML = dr.map(x => {
+      const h = Math.max(12, Math.round((Number(x.revenue || 0) / maxRev) * 120));
+      return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;">
+        <span class="num" style="font-size:11.5px;font-weight:700;color:var(--brand-dark);">¥${App.money(x.revenue)}</span>
+        <div style="width:100%;max-width:46px;height:${h}px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#34d399,#059669);transition:height .4s;"></div>
+        <span class="muted num" style="font-size:11px;">${String(x.day).slice(5)}</span>
+      </div>`;
+    }).join("");
+  }
+
+  // 订单状态分布
+  const osBox = document.getElementById("orderStatusChart");
+  const os = d.order_status_stats || [];
+  const totalO = Math.max(os.reduce((a, b) => a + Number(b.cnt || 0), 0), 1);
+  osBox.innerHTML = os.map(item => {
+    const pct = Math.round((Number(item.cnt || 0) / totalO) * 100);
+    const fill = item.status === "已支付" ? "" : item.status === "未支付" ? "warn" : item.status === "已退款" ? "high" : "";
+    return `<div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;">
+        <span>${App.badge(item.status)}</span>
+        <span class="num"><strong>${item.cnt}</strong> 单（${pct}%）</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill ${fill}" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join("") || `<div class="empty">暂无订单</div>`;
+
+  // 站点分布表
+  const tbody = document.getElementById("stationStatsBody");
+  tbody.innerHTML = d.station_stats.map(s => {
+    const rate = s.pile_cnt ? Math.round(((s.pile_cnt - s.free_cnt) / s.pile_cnt) * 100) : 0;
+    const fillCls = rate >= 80 ? "high" : rate >= 50 ? "warn" : "";
+    return `<tr>
+      <td class="num">#${s.station_id}</td>
+      <td style="font-weight:600;">${App.esc(s.name)}</td>
+      <td>${App.badge(s.status)}</td>
+      <td class="num">${s.pile_cnt}</td>
+      <td class="num" style="color:var(--brand-dark);font-weight:600;">${s.free_cnt}</td>
+      <td>
+        <div class="progress-cell">
+          <div class="progress-track"><div class="progress-fill ${fillCls}" style="width:${rate}%"></div></div>
+          <span class="progress-text">${rate}%</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" class="empty">暂无站点数据</td></tr>`;
+}
+loadStats();
+</script>
+{% else %}
+<script>
+async function loadHome() {
+  const [stRes, prRes] = await Promise.all([
+    App.api("/api/stations"),
+    App.api("/api/pricing/current")
+  ]);
+  if (prRes.code === 0 && prRes.data) {
+    const b = document.getElementById("userTouBadge");
+    b.textContent = `当前${prRes.data.period} · 快充 ¥${App.money(prRes.data.fast.total_price)} / 慢充 ¥${App.money(prRes.data.slow.total_price)}`;
+    b.className = "badge " + (prRes.data.period === "峰时" ? "b-red" : prRes.data.period === "谷时" ? "b-green" : "b-amber");
+  }
+  const box = document.getElementById("homeStationList");
+  if (stRes.code !== 0) { App.toast(stRes.msg, "error"); return; }
+  box.innerHTML = stRes.data.map(s => {
+    const pct = s.pile_count ? Math.round((s.free_count / s.pile_count) * 100) : 0;
+    const canCharge = s.status === "营业" && s.free_count > 0;
+    return `
+    <div class="station-card">
+      <div class="sc-head">
+        <div>
+          <div class="station-name">${App.esc(s.name)}</div>
+          <div class="station-addr">📍 ${App.esc(s.address)}</div>
+        </div>
+        ${App.badge(s.status)}
+      </div>
+      <div class="progress-track" style="height:6px;">
+        <div class="progress-fill" style="width:${pct}%"></div>
+      </div>
+      <div class="sc-foot">
+        <div class="sc-meta">空闲 <strong>${s.free_count}</strong> / 共 ${s.pile_count} 桩 · ${App.esc(s.operator || "合作运营商")}</div>
+        ${canCharge
+          ? `<a class="btn btn-primary btn-sm" href="/orders?station_id=${s.station_id}">去充电</a>`
+          : `<span class="muted">${s.status !== '营业' ? '维护中' : '暂无空闲桩'}</span>`}
+      </div>
+    </div>`;
+  }).join("") || `<div class="empty" style="grid-column:1/-1;">暂无可用站点</div>`;
+}
+loadHome();
+</script>
+{% endif %}
+{% endblock %}

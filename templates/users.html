@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}用户管理 - 充电服务管理系统{% endblock %}
+{% block heading %}用户管理{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="filter-bar">
+    <div class="form-item">
+      <label>关键词（用户名 / 姓名 / 手机号）</label>
+      <input type="text" id="fKeyword" placeholder="输入关键词搜索">
+    </div>
+    <div class="form-item">
+      <label>角色</label>
+      <select id="fRole">
+        <option value="">全部角色</option>
+        <option value="user">普通用户</option>
+        <option value="admin">系统管理员</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="loadUsers()">查询</button>
+    <button class="btn btn-gray" onclick="resetFilter()">重置</button>
+    <button class="btn btn-outline" onclick="openCouponModal('all')" style="margin-left:auto;">🎟️ 群发优惠券</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>编号</th><th>用户名</th><th>姓名</th><th>手机号</th><th>角色</th>
+          <th>车辆数</th><th>订单数</th><th>累计消费</th><th>账户余额</th><th>注册时间</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 管理员管理用户弹窗 -->
+<div class="modal-mask" id="userModal">
+  <div class="modal" style="width:480px;">
+    <div class="modal-head">
+      <h3 id="userModalTitle">管理用户</h3>
+      <button class="modal-close" onclick="App.closeModal('userModal')">×</button>
+    </div>
+    <form id="userForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full">
+          <label>用户账号</label>
+          <div class="detail-val" id="uInfo">-</div>
+        </div>
+        <div class="form-item">
+          <label>账户角色</label>
+          <select id="uRole">
+            <option value="user">普通用户</option>
+            <option value="admin">系统管理员</option>
+          </select>
+        </div>
+        <div class="form-item">
+          <label>余额调整（元，正加负减）</label>
+          <input type="number" id="uBalanceDelta" step="0.01" placeholder="如：50 或 -20">
+        </div>
+        <div class="form-item full">
+          <label>重置登录密码（留空则不修改）</label>
+          <input type="password" id="uNewPassword" placeholder="至少 6 位，留空保持原密码不变">
+          <div class="err-msg" id="uPwErr"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('userModal')">取消</button>
+        <button type="submit" class="btn btn-primary">保存变更</button>
+      </div>
+    </form>
+  </div>
+</div>
+<!-- 发放优惠券弹窗 -->
+<div class="modal-mask" id="couponModal">
+  <div class="modal" style="width:460px;">
+    <div class="modal-head">
+      <h3>发放充电优惠券</h3>
+      <button class="modal-close" onclick="App.closeModal('couponModal')">×</button>
+    </div>
+    <form id="couponForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full">
+          <label>发放对象</label>
+          <div class="detail-val" id="cpTargetText">-</div>
+        </div>
+        <div class="form-item full">
+          <label>优惠券名称</label>
+          <input type="text" id="cpTitle" placeholder="如：满20减5元快充券">
+          <div class="err-msg" id="cpTitleErr"></div>
+        </div>
+        <div class="form-item">
+          <label>立减金额（元）</label>
+          <input type="number" id="cpDiscount" step="0.01" min="0.01" value="5">
+          <div class="err-msg" id="cpDiscountErr"></div>
+        </div>
+        <div class="form-item">
+          <label>使用门槛（元，0 为无门槛）</label>
+          <input type="number" id="cpThreshold" step="0.01" min="0" value="20">
+        </div>
+        <div class="form-item full">
+          <label>过期日期</label>
+          <input type="date" id="cpExpire">
+          <div class="err-msg" id="cpExpireErr"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('couponModal')">取消</button>
+        <button type="submit" class="btn btn-primary">确认发放</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+let userMap = {};
+let editUserId = null;
+let couponTarget = null;
+
+async function loadUsers() {
+  const kw = document.getElementById("fKeyword").value.trim();
+  const role = document.getElementById("fRole").value;
+  const res = await App.api(`/api/users?keyword=${encodeURIComponent(kw)}&role=${encodeURIComponent(role)}`);
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const rows = res.data || [];
+  userMap = {};
+  rows.forEach(u => { userMap[u.user_id] = u; });
+
+  document.getElementById("tbody").innerHTML = rows.map(u => `
+    <tr>
+      <td class="num">#${u.user_id}</td>
+      <td style="font-weight:600;">${App.esc(u.username)}</td>
+      <td>${App.esc(u.real_name)}</td>
+      <td class="num">${App.esc(u.phone)}</td>
+      <td>${u.role === "admin" ? '<span class="badge b-blue">管理员</span>' : '<span class="badge b-green">普通用户</span>'}</td>
+      <td class="num">${u.vehicle_cnt}</td>
+      <td class="num">${u.order_cnt || 0}</td>
+      <td class="num">¥${App.money(u.total_spent)}</td>
+      <td class="num" style="font-weight:700;color:var(--brand-dark);">¥${App.money(u.balance)}</td>
+      <td class="num">${(u.create_time || "").slice(0, 16)}</td>
+      <td>
+        <button class="btn-link" onclick="openManage(${u.user_id})">管理</button>
+        <button class="btn-link green" onclick="openCouponModal(${u.user_id})">发券</button>
+      </td>
+    </tr>`).join("") || `<tr><td colspan="11" class="empty">暂无符合条件的用户</td></tr>`;
+}
+
+function resetFilter() {
+  document.getElementById("fKeyword").value = "";
+  document.getElementById("fRole").value = "";
+  loadUsers();
+}
+
+function openManage(id) {
+  const u = userMap[id];
+  if (!u) return;
+  editUserId = id;
+  App.clearErrors("userForm");
+  document.getElementById("uInfo").textContent = `${u.real_name}（${u.username}） · 当前余额 ¥${App.money(u.balance)}`;
+  document.getElementById("uRole").value = u.role || "user";
+  document.getElementById("uBalanceDelta").value = "";
+  document.getElementById("uNewPassword").value = "";
+  App.openModal("userModal");
+}
+
+document.getElementById("userForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const npw = document.getElementById("uNewPassword").value.trim();
+  if (npw && npw.length < 6) {
+    document.getElementById("uPwErr").textContent = "重置密码至少需要 6 位";
+    return;
+  }
+  const deltaRaw = document.getElementById("uBalanceDelta").value.trim();
+  const body = {
+    role: document.getElementById("uRole").value,
+    balance_delta: deltaRaw === "" ? null : Number(deltaRaw),
+    new_password: npw || ""
+  };
+  const res = await App.api(`/api/users/${editUserId}`, "PUT", body);
+  if (res.code === 0) {
+    App.toast(res.msg, "success");
+    App.closeModal("userModal");
+    loadUsers();
+  } else App.toast(res.msg, "error");
+});
+
+function openCouponModal(target) {
+  couponTarget = target;
+  document.getElementById("couponForm").reset();
+  App.clearErrors("couponForm");
+  document.getElementById("cpDiscount").value = "5";
+  document.getElementById("cpThreshold").value = "20";
+  const d = new Date(Date.now() + 30 * 86400000);
+  document.getElementById("cpExpire").value = d.toISOString().slice(0, 10);
+  if (target === "all") {
+    document.getElementById("cpTargetText").textContent = "全部普通用户（群发）";
+  } else {
+    const u = userMap[target];
+    document.getElementById("cpTargetText").textContent = u ? `${u.real_name}（${u.username}）` : `用户 #${target}`;
+  }
+  App.openModal("couponModal");
+}
+
+document.getElementById("couponForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const title = document.getElementById("cpTitle").value.trim();
+  const discount = Number(document.getElementById("cpDiscount").value);
+  const threshold = Number(document.getElementById("cpThreshold").value || 0);
+  const expire_time = document.getElementById("cpExpire").value;
+  let ok = true;
+  document.getElementById("cpTitleErr").textContent = title ? "" : (ok = false, "请输入优惠券名称");
+  document.getElementById("cpDiscountErr").textContent = discount > 0 ? "" : (ok = false, "立减金额必须大于 0");
+  document.getElementById("cpExpireErr").textContent = expire_time ? "" : (ok = false, "请选择过期日期");
+  if (!ok) return;
+  const res = await App.api("/api/coupons/issue", "POST", {
+    user_id: couponTarget, title, discount, threshold, expire_time
+  });
+  if (res.code === 0) {
+    App.toast(res.msg, "success");
+    App.closeModal("couponModal");
+  } else App.toast(res.msg, "error");
+});
+
+document.getElementById("fKeyword").addEventListener("keydown", e => { if (e.key === "Enter") loadUsers(); });
+loadUsers();
+</script>
+{% endblock %}

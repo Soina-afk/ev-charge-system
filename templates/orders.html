@@ -1,0 +1,604 @@
+{% extends "base.html" %}
+{% block title %}充电订单 - 充电服务管理系统{% endblock %}
+{% block heading %}充电订单{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="filter-bar">
+    <div class="form-item">
+      <label>订单状态</label>
+      <select id="fStatus">
+        <option value="">全部状态</option>
+        <option>充电中</option><option>未支付</option><option>已支付</option><option>已退款</option>
+      </select>
+    </div>
+    <div class="form-item">
+      <label>关键词（订单号 / 用户姓名）</label>
+      <input type="text" id="fKeyword" placeholder="输入订单号或姓名">
+    </div>
+    <button class="btn btn-primary" onclick="loadList()">查询</button>
+    <button class="btn btn-gray" onclick="resetFilter()">重置</button>
+    <div style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;">
+      <button class="btn btn-gray" data-admin onclick="exportOrders()">↓ 导出 CSV</button>
+      <button class="btn btn-outline" onclick="openAdd()">＋ 新建充电订单</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>订单号</th><th>用户</th><th>站点</th><th>桩编号</th><th>车牌</th>
+          <th>开始时间</th><th>时长</th><th>电量(kWh)</th><th>金额(元)</th><th>状态</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 新建订单 -->
+<div class="modal-mask" id="addModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>新建充电订单</h3>
+      <button class="modal-close" onclick="App.closeModal('addModal')">×</button>
+    </div>
+    <form id="addForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full">
+          <label>选择充电桩（仅显示营业站点的空闲桩）</label>
+          <select id="pileId"></select>
+          <div class="err-msg" id="pileErr"></div>
+        </div>
+        <div class="form-item full">
+          <label>选择车辆（选填）</label>
+          <select id="vehicleId"><option value="">暂不绑定车辆</option></select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('addModal')">取消</button>
+        <button type="submit" class="btn btn-primary">提交订单并开始充电</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 订单详情 -->
+<div class="modal-mask" id="detailModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>订单详情</h3>
+      <button class="modal-close" onclick="App.closeModal('detailModal')">×</button>
+    </div>
+    <div id="detailBody"></div>
+    <div class="modal-foot">
+      <button class="btn btn-gray" onclick="App.closeModal('detailModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 结束充电 -->
+<div class="modal-mask" id="finishModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>结束充电</h3>
+      <button class="modal-close" onclick="closeFinish()">×</button>
+    </div>
+    <form id="finishForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item">
+          <label>已充电时长</label>
+          <div class="live-stat" id="finDuration">--:--:--</div>
+        </div>
+        <div class="form-item">
+          <label>估算电量（kWh）</label>
+          <div class="live-stat" id="finEnergy">--</div>
+        </div>
+        <div class="form-item full">
+          <label>关联车辆电池容量（kWh）</label>
+          <div class="detail-val num" id="finCapacity">--</div>
+        </div>
+        <div class="form-item full">
+          <div class="muted" style="line-height:1.7;">电量与时长由系统按开始充电时间自动计时计算，无需手动填写；电池充满或达到安全时长后将自动结束结算。</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="closeFinish()">取消</button>
+        <button type="submit" class="btn btn-primary">确认结束充电</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 支付收银台 -->
+<div class="modal-mask" id="payModal">
+  <div class="modal" style="width:490px;">
+    <div class="modal-head">
+      <h3>安全收银台 · 订单支付</h3>
+      <button class="modal-close" onclick="App.closeModal('payModal')">×</button>
+    </div>
+    <form id="payForm" novalidate>
+      <div class="form-grid">
+        <div class="form-item full" style="background:#f8fafc;border-radius:10px;padding:12px 14px;border:1px solid #e2e8f0;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span class="muted">充电电量 / 时长</span>
+            <span class="num" id="payMeta">-</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span class="muted">计费时段</span>
+            <span id="payPeriod">-</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span class="muted">电费小计</span>
+            <span class="num" id="payElecFee">¥0.00</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span class="muted">服务费小计</span>
+            <span class="num" id="payServiceFee">¥0.00</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13.5px;padding-top:6px;border-top:1px dashed #cbd5e1;">
+            <span style="font-weight:600;">订单总额</span>
+            <strong class="num" id="payOrigAmount">¥0.00</strong>
+          </div>
+        </div>
+        <div class="form-item full">
+          <label>使用充电券（选填）</label>
+          <select id="payCoupon" onchange="updatePayPreview()">
+            <option value="">不使用优惠券</option>
+          </select>
+        </div>
+        <div class="form-item full">
+          <label>支付方式</label>
+          <select id="payMethod" onchange="updatePayPreview()">
+            <option value="微信">微信支付</option>
+            <option value="支付宝">支付宝</option>
+            <option value="余额" id="payBalanceOpt">账户余额</option>
+          </select>
+          <div class="muted" id="payBalanceTip" style="font-size:12px;"></div>
+        </div>
+        <div class="form-item full" id="qrPaySection" style="display:none;">
+          <div id="qrBox" style="border:1px solid #e2e8f0;border-radius:12px;padding:14px;text-align:center;background:#fff;">
+            <div id="qrHeader" style="font-size:13.5px;font-weight:700;margin-bottom:10px;color:#07c160;">微信扫码支付</div>
+            <div style="display:inline-block;position:relative;padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 4px 12px rgba(15,23,42,.06);">
+              <svg id="qrSvg" width="156" height="156" viewBox="0 0 21 21" shape-rendering="crispEdges"></svg>
+              <div style="position:absolute;left:10px;right:10px;height:2px;background:#10b981;box-shadow:0 0 8px #10b981;animation:qrScan 2.2s ease-in-out infinite;"></div>
+            </div>
+            <div style="font-size:12px;color:var(--text-sub);margin-top:8px;">
+              请打开 <strong id="qrAppName">微信</strong> 扫一扫完成付款 · 剩余 <span id="qrCountdown" class="num" style="color:var(--danger);font-weight:700;">05:00</span>
+            </div>
+            <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">课程设计演示环境 · 点击下方「已完成扫码支付」模拟回调入账</div>
+          </div>
+        </div>
+        <div class="form-item full" id="balancePwSection" style="display:none;">
+          <label>安全校验 · 请输入当前登录密码确认余额扣款</label>
+          <input type="password" id="payPassword" placeholder="请输入登录密码以授权扣款" autocomplete="current-password">
+          <div class="err-msg" id="payPwErr"></div>
+        </div>
+        <div class="form-item full" style="background:var(--brand-soft);border-radius:10px;padding:12px 14px;border:1px solid rgba(16,185,129,.28);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:600;color:var(--brand-deep);">实付金额</span>
+            <strong id="payFinalAmount" style="font-size:22px;color:var(--brand-dark);" class="num">¥0.00</strong>
+          </div>
+          <div id="payDiscountTip" style="font-size:12px;color:var(--brand-deep);margin-top:2px;"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-gray" onclick="App.closeModal('payModal')">取消</button>
+        <button type="submit" class="btn btn-primary" id="paySubmitBtn">验证密码并支付</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+let currentOrderId = null;
+let finishTimer = null;
+let finishOrder = null;
+let orderMap = {};
+let payOrderAmount = 0;
+let myCoupons = [];
+let myBalance = 0;
+let qrTimer = null;
+let qrRemainSec = 300;
+let currentPayOrderNo = "";
+
+function renderMockQr(seedText, color) {
+  const svg = document.getElementById("qrSvg");
+  if (!svg) return;
+  let h = 2166136261;
+  for (let i = 0; i < seedText.length; i++) {
+    h ^= seedText.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const drawFinder = (ox, oy) => {
+    let s = `<rect x="${ox}" y="${oy}" width="7" height="7" fill="${color}"/>`;
+    s += `<rect x="${ox + 1}" y="${oy + 1}" width="5" height="5" fill="#fff"/>`;
+    s += `<rect x="${ox + 2}" y="${oy + 2}" width="3" height="3" fill="${color}"/>`;
+    return s;
+  };
+  let html = `<rect width="21" height="21" fill="#fff"/>`;
+  html += drawFinder(0, 0) + drawFinder(14, 0) + drawFinder(0, 14);
+  for (let r = 0; r < 21; r++) {
+    for (let c = 0; c < 21; c++) {
+      const inTL = r < 8 && c < 8;
+      const inTR = r < 8 && c > 12;
+      const inBL = r > 12 && c < 8;
+      if (inTL || inTR || inBL) continue;
+      h = Math.imul(h ^ (r * 31 + c * 17), 16777619);
+      if ((h >>> 0) % 2 === 0) {
+        html += `<rect x="${c}" y="${r}" width="1" height="1" fill="#1e293b"/>`;
+      }
+    }
+  }
+  svg.innerHTML = html;
+}
+
+function startQrCountdown() {
+  if (qrTimer) clearInterval(qrTimer);
+  qrRemainSec = 300;
+  const update = () => {
+    const m = String(Math.floor(qrRemainSec / 60)).padStart(2, "0");
+    const s = String(qrRemainSec % 60).padStart(2, "0");
+    const el = document.getElementById("qrCountdown");
+    if (el) el.textContent = `${m}:${s}`;
+    if (qrRemainSec > 0) qrRemainSec--;
+    else clearInterval(qrTimer);
+  };
+  update();
+  qrTimer = setInterval(update, 1000);
+}
+
+function exportOrders() {
+  const status = document.getElementById("fStatus").value;
+  const keyword = document.getElementById("fKeyword").value.trim();
+  window.location.href = `/api/orders/export?status=${encodeURIComponent(status)}&keyword=${encodeURIComponent(keyword)}`;
+}
+
+function parseStart(s) {
+  if (!s) return null;
+  return new Date(String(s).replace(' ', 'T'));
+}
+
+function fmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+  const m = String(Math.floor(sec % 3600 / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${h}:${m}:${s}`;
+}
+
+function estEnergy(o, sec) {
+  const power = Number(o.power_kw || 0);
+  const cap = Number(o.battery_capacity || 0) || 50;
+  return Math.min(power * sec / 3600, cap);
+}
+
+function loadList() {
+  const status = document.getElementById("fStatus").value;
+  const keyword = document.getElementById("fKeyword").value.trim();
+  App.api(`/api/orders?status=${encodeURIComponent(status)}&keyword=${encodeURIComponent(keyword)}`)
+    .then(res => {
+      const tbody = document.getElementById("tbody");
+      if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+      const rows = res.data || [];
+      orderMap = {};
+      rows.forEach(o => { orderMap[o.order_id] = o; });
+
+      tbody.innerHTML = rows.map(o => {
+        const ops = [];
+        ops.push(`<button class="btn-link" onclick="showDetail(${o.order_id})">详情</button>`);
+        if (o.status === "充电中") ops.push(`<button class="btn-link green" onclick="openFinish(${o.order_id})">结束充电</button>`);
+        if (o.status === "未支付") {
+          if (window.ME.role === "admin") {
+            ops.push(`<button class="btn-link" onclick="remindUser(${o.order_id})">提醒</button>`);
+          } else {
+            ops.push(`<button class="btn-link green" onclick="openPay(${o.order_id})">支付</button>`);
+          }
+        }
+        if (o.status === "已支付" && window.ME.role === "admin") {
+          ops.push(`<button class="btn-link danger" onclick="refundOrder(${o.order_id})">退款</button>`);
+        }
+        if (window.ME.role === "admin") ops.push(`<button class="btn-link danger" onclick="delOrder(${o.order_id})">删除</button>`);
+        const charging = o.status === "充电中";
+        const durCell = charging
+          ? `<span class="live-dur num" data-start="${App.esc(o.start_time)}">--:--:--</span>`
+          : `<span class="num">${o.duration_min} 分钟</span>`;
+        const energyCell = charging
+          ? `<span class="live-energy num" data-start="${App.esc(o.start_time)}" data-power="${o.power_kw || 0}" data-cap="${o.battery_capacity || 0}">--</span>`
+          : `<span class="num">${App.money(o.energy_kwh)}</span>`;
+        return `<tr>
+      <td class="num" style="font-weight:600;">${App.esc(o.order_no)}</td>
+      <td>${App.esc(o.real_name)}<div class="muted">${App.esc(o.username)}</div></td>
+      <td>${App.esc(o.station_name)}</td>
+      <td style="font-weight:600;">${App.esc(o.pile_no)}</td>
+      <td>${App.esc(o.plate_no || "-")}</td>
+      <td class="num">${(o.start_time || "").slice(0, 16)}</td>
+      <td>${durCell}</td>
+      <td>${energyCell}</td>
+      <td class="num" style="font-weight:600;">¥${App.money(o.amount)}</td>
+      <td>${App.badge(o.status)}</td>
+      <td>${ops.join("")}</td>
+    </tr>`;
+      }).join("") || `<tr><td colspan="11" class="empty">暂无符合条件的订单</td></tr>`;
+      tickLive();
+    });
+}
+
+function tickLive() {
+  document.querySelectorAll(".live-dur").forEach(el => {
+    const start = parseStart(el.dataset.start);
+    if (!start) { el.textContent = "-"; return; }
+    const sec = (Date.now() - start.getTime()) / 1000;
+    el.textContent = fmtClock(sec);
+  });
+  document.querySelectorAll(".live-energy").forEach(el => {
+    const start = parseStart(el.dataset.start);
+    if (!start) { el.textContent = "-"; return; }
+    const sec = (Date.now() - start.getTime()) / 1000;
+    el.textContent = App.money(estEnergy({ power_kw: el.dataset.power, battery_capacity: el.dataset.cap }, sec));
+  });
+}
+setInterval(tickLive, 1000);
+
+function resetFilter() {
+  document.getElementById("fStatus").value = "";
+  document.getElementById("fKeyword").value = "";
+  loadList();
+}
+
+async function openAdd(presetStationId = "") {
+  App.clearErrors("addForm");
+  const [pileRes, vehRes] = await Promise.all([App.api("/api/piles/options"), App.api("/api/vehicles/mine")]);
+  let free = (pileRes.data || []).filter(p => p.status === "空闲" && p.station_status === "营业");
+  if (presetStationId) {
+    const byStation = free.filter(p => String(p.station_id) === String(presetStationId));
+    if (byStation.length) free = byStation;
+  }
+  document.getElementById("pileId").innerHTML = free.length
+    ? free.map(p => `<option value="${p.pile_id}">${App.esc(p.station_name)} · ${App.esc(p.pile_no)}（${App.esc(p.pile_type)} ${p.power_kw}kW · ${App.esc(p.tou_period || '平时')} ¥${App.money(p.current_price ?? p.price_per_kwh)}/kWh）</option>`).join("")
+    : `<option value="">暂无空闲充电桩</option>`;
+  document.getElementById("vehicleId").innerHTML =
+    `<option value="">暂不绑定车辆</option>` +
+    (vehRes.data || []).map(v => `<option value="${v.vehicle_id}">${App.esc(v.plate_no)} · ${App.esc(v.brand)} ${App.esc(v.model || "")}</option>`).join("");
+  App.openModal("addModal");
+}
+
+document.getElementById("addForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pileId = document.getElementById("pileId").value;
+  if (!pileId) { document.getElementById("pileErr").textContent = "请选择空闲充电桩"; return; }
+  const vehicleId = document.getElementById("vehicleId").value || null;
+  const res = await App.api("/api/orders", "POST", { pile_id: pileId, vehicle_id: vehicleId });
+  if (res.code === 0) { App.toast(res.msg, "success"); App.closeModal("addModal"); loadList(); }
+  else App.toast(res.msg, "error");
+});
+
+async function showDetail(id) {
+  const res = await App.api(`/api/orders/${id}`);
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const o = res.data;
+  let durText = `${o.duration_min} 分钟`;
+  let energyText = App.money(o.energy_kwh);
+  if (o.status === "充电中") {
+    const start = parseStart(o.start_time);
+    if (start) {
+      const sec = (Date.now() - start.getTime()) / 1000;
+      durText = fmtClock(sec);
+      energyText = App.money(estEnergy(o, sec));
+    }
+  }
+  const payHtml = (o.payments && o.payments.length)
+    ? `<div class="form-item full"><label>支付流水记录</label><div class="detail-val" style="font-size:12.5px;">` +
+      o.payments.map(p => `<div style="display:flex;justify-content:space-between;padding:4px 0;">
+        <span>#${p.pay_id} · ${App.esc(p.pay_method)} · ${p.pay_time || ''}</span>
+        <strong class="num">¥${App.money(p.pay_amount)} ${App.badge(p.status)}</strong>
+      </div>`).join("") + `</div></div>`
+    : "";
+  document.getElementById("detailBody").innerHTML = `
+    <div class="form-grid">
+      <div class="form-item"><label>订单号</label><div class="detail-val num">${App.esc(o.order_no)}</div></div>
+      <div class="form-item"><label>状态</label><div class="detail-val">${App.badge(o.status)}</div></div>
+      <div class="form-item"><label>用户</label><div class="detail-val">${App.esc(o.real_name)}（${App.esc(o.username)}）</div></div>
+      <div class="form-item"><label>绑定车辆</label><div class="detail-val">${App.esc(o.plate_no || "-")} ${App.esc(o.brand || "")} ${App.esc(o.model || "")}</div></div>
+      <div class="form-item"><label>站点 / 桩号</label><div class="detail-val">${App.esc(o.station_name)} / ${App.esc(o.pile_no)}（${App.esc(o.pile_type)}）</div></div>
+      <div class="form-item"><label>计费时段</label><div class="detail-val">${App.esc(o.tou_period || "平时")}（¥${App.money(o.current_price)}/kWh）</div></div>
+      <div class="form-item"><label>开始时间</label><div class="detail-val num">${o.start_time || "-"}</div></div>
+      <div class="form-item"><label>结束时间</label><div class="detail-val num">${o.end_time || "充电进行中"}</div></div>
+      <div class="form-item"><label>充电电量 / 时长</label><div class="detail-val num">${energyText} kWh / ${durText}</div></div>
+      <div class="form-item"><label>电费 / 服务费</label><div class="detail-val num">¥${App.money(o.elec_fee)} + ¥${App.money(o.service_fee)}</div></div>
+      <div class="form-item full"><label>订单总额</label><div class="detail-val num" style="color:var(--brand-dark);font-weight:800;font-size:17px;">¥${App.money(o.amount)}</div></div>
+      ${payHtml}
+    </div>`;
+  App.openModal("detailModal");
+}
+
+async function openFinish(id) {
+  currentOrderId = id;
+  const res = await App.api(`/api/orders/${id}`);
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  finishOrder = res.data;
+  App.openModal("finishModal");
+  tickFinish();
+  if (finishTimer) clearInterval(finishTimer);
+  finishTimer = setInterval(tickFinish, 1000);
+}
+
+function tickFinish() {
+  if (!finishOrder) return;
+  const start = parseStart(finishOrder.start_time);
+  if (!start) return;
+  const sec = (Date.now() - start.getTime()) / 1000;
+  document.getElementById("finDuration").textContent = fmtClock(sec);
+  document.getElementById("finEnergy").textContent = App.money(estEnergy(finishOrder, sec)) + " kWh";
+  document.getElementById("finCapacity").textContent = (Number(finishOrder.battery_capacity || 0) || 50) + " kWh";
+}
+
+function closeFinish() {
+  if (finishTimer) { clearInterval(finishTimer); finishTimer = null; }
+  finishOrder = null;
+  App.closeModal("finishModal");
+}
+
+document.getElementById("finishForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await App.api(`/api/orders/${currentOrderId}/finish`, "PUT", {});
+  if (res.code === 0) {
+    App.toast(`充电结束，电量 ${App.money(res.data.energy_kwh)} kWh，待支付 ¥${App.money(res.data.amount)}`, "success");
+    closeFinish();
+    loadList();
+  } else App.toast(res.msg, "error");
+});
+
+async function openPay(id) {
+  currentOrderId = id;
+  App.clearErrors("payForm");
+  document.getElementById("payPassword").value = "";
+  const [detailRes, cpRes, profRes] = await Promise.all([
+    App.api(`/api/orders/${id}`),
+    App.api("/api/me/coupons"),
+    App.api("/api/me/profile"),
+  ]);
+  if (detailRes.code !== 0) { App.toast(detailRes.msg, "error"); return; }
+  const o = detailRes.data;
+  currentPayOrderNo = o.order_no || String(id);
+  payOrderAmount = Number(o.amount || 0);
+  myBalance = (profRes.code === 0) ? Number(profRes.data.balance || 0) : 0;
+
+  document.getElementById("payMeta").textContent = `${App.money(o.energy_kwh)} kWh · ${o.duration_min} 分钟`;
+  document.getElementById("payPeriod").innerHTML = `${App.esc(o.tou_period || "平时")} <span class="muted">（电 ¥${App.money(o.elec_price)} + 服 ¥${App.money(o.service_price)}）</span>`;
+  document.getElementById("payElecFee").textContent = "¥" + App.money(o.elec_fee);
+  document.getElementById("payServiceFee").textContent = "¥" + App.money(o.service_fee);
+  document.getElementById("payOrigAmount").textContent = "¥" + App.money(payOrderAmount);
+  document.getElementById("payBalanceOpt").textContent = `账户余额（可用 ¥${App.money(myBalance)}）`;
+
+  const today = new Date().toISOString().slice(0, 10);
+  myCoupons = (cpRes.data || []).filter(c => c.status === "未使用" && c.expire_time >= today);
+  const usable = myCoupons.filter(c => payOrderAmount >= Number(c.threshold || 0));
+  const sel = document.getElementById("payCoupon");
+  sel.innerHTML = `<option value="">不使用优惠券</option>` + usable.map(c =>
+    `<option value="${c.coupon_id}">${App.esc(c.title)}（立减 ¥${App.money(c.discount)}，满 ¥${App.money(c.threshold)} 可用）</option>`
+  ).join("");
+  updatePayPreview();
+  startQrCountdown();
+  App.openModal("payModal");
+}
+
+function updatePayPreview() {
+  const cid = document.getElementById("payCoupon").value;
+  const cp = myCoupons.find(c => String(c.coupon_id) === String(cid));
+  const discount = cp ? Math.min(payOrderAmount, Number(cp.discount || 0)) : 0;
+  const finalAmt = Math.max(0, payOrderAmount - discount);
+  document.getElementById("payFinalAmount").textContent = "¥" + App.money(finalAmt);
+  document.getElementById("payDiscountTip").textContent = discount > 0 ? `已使用优惠券抵扣 ¥${App.money(discount)}` : "";
+  const method = document.getElementById("payMethod").value;
+  const tipEl = document.getElementById("payBalanceTip");
+  const qrSec = document.getElementById("qrPaySection");
+  const pwSec = document.getElementById("balancePwSection");
+  const btn = document.getElementById("paySubmitBtn");
+
+  if (method === "余额") {
+    qrSec.style.display = "none";
+    pwSec.style.display = "flex";
+    btn.textContent = "验证密码并扣款";
+    if (finalAmt > myBalance) {
+      tipEl.innerHTML = `<span style="color:var(--danger);">余额不足（差 ¥${App.money(finalAmt - myBalance)}），请先去个人中心充值或切换扫码支付</span>`;
+    } else {
+      tipEl.textContent = `扣款后剩余余额：¥${App.money(myBalance - finalAmt)}`;
+    }
+  } else {
+    qrSec.style.display = "flex";
+    pwSec.style.display = "none";
+    tipEl.textContent = "";
+    const isWx = method === "微信";
+    const brandColor = isWx ? "#07c160" : "#1677ff";
+    document.getElementById("qrHeader").textContent = isWx ? "微信扫码支付" : "支付宝扫码支付";
+    document.getElementById("qrHeader").style.color = brandColor;
+    document.getElementById("qrAppName").textContent = isWx ? "微信" : "支付宝";
+    btn.textContent = "已完成扫码支付";
+    renderMockQr(`${currentPayOrderNo}:${method}:${finalAmt.toFixed(2)}`, brandColor);
+  }
+}
+
+document.getElementById("payForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const method = document.getElementById("payMethod").value;
+  const couponId = document.getElementById("payCoupon").value || null;
+  const password = document.getElementById("payPassword").value.trim();
+  const payload = {
+    pay_method: method,
+    coupon_id: couponId ? Number(couponId) : null,
+  };
+  if (method === "余额") {
+    if (!password) {
+      document.getElementById("payPwErr").textContent = "请输入登录密码以验证余额扣款授权";
+      return;
+    }
+    document.getElementById("payPwErr").textContent = "";
+    payload.password = password;
+  } else {
+    if (qrRemainSec <= 0) {
+      App.toast("二维码已过期，请关闭后重新打开支付", "error");
+      return;
+    }
+    payload.scan_confirmed = true;
+  }
+  const btn = document.getElementById("paySubmitBtn");
+  btn.disabled = true;
+  btn.textContent = method === "余额" ? "安全验证中..." : "正在确认到账...";
+  try {
+    const res = await App.api(`/api/orders/${currentOrderId}/pay`, "PUT", payload);
+    if (res.code === 0) {
+      if (qrTimer) clearInterval(qrTimer);
+      const info = res.data && res.data.discount > 0
+        ? `支付成功（流水 #${res.data.pay_id}，实付 ¥${App.money(res.data.pay_amount)}，优惠 ¥${App.money(res.data.discount)}）`
+        : `支付成功（流水 #${res.data ? res.data.pay_id : '-'}）`;
+      App.toast(info, "success");
+      App.closeModal("payModal");
+      loadList();
+    } else App.toast(res.msg, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = method === "余额" ? "验证密码并扣款" : "已完成扫码支付";
+  }
+});
+
+async function refundOrder(id) {
+  if (!confirm("确认对该已支付订单执行退款？若为用户余额支付，金额将原路退回用户账户。")) return;
+  const res = await App.api(`/api/orders/${id}/refund`, "POST");
+  if (res.code === 0) { App.toast(res.msg, "success"); loadList(); }
+  else App.toast(res.msg, "error");
+}
+
+async function delOrder(id) {
+  if (!confirm("确认删除该订单？若订单仍在充电中，将自动释放充电桩。")) return;
+  const res = await App.api(`/api/orders/${id}`, "DELETE");
+  if (res.code === 0) { App.toast(res.msg, "success"); loadList(); }
+  else App.toast(res.msg, "error");
+}
+
+async function remindUser(id) {
+  if (!confirm("提醒该用户尽快支付该订单？")) return;
+  const res = await App.api(`/api/orders/${id}/remind`, "POST");
+  if (res.code === 0) App.toast(res.msg, "success");
+  else App.toast(res.msg, "error");
+}
+
+document.getElementById("fKeyword").addEventListener("keydown", e => { if (e.key === "Enter") loadList(); });
+
+(function initFromQuery() {
+  const qs = new URLSearchParams(location.search);
+  const qStatus = qs.get("status");
+  if (qStatus) document.getElementById("fStatus").value = qStatus;
+  const qStation = qs.get("station_id");
+  const qAction = qs.get("action");
+  if (qStation || qAction === "new") {
+    openAdd(qStation || "");
+  }
+})();
+
+loadList();
+</script>
+{% endblock %}

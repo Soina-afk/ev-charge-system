@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}支付流水 - 充电服务管理系统{% endblock %}
+{% block heading %}{{ '支付流水与退款记录' if me.role == 'admin' else '我的账单与支付流水' }}{% endblock %}
+
+{% block content %}
+<div class="stat-grid three">
+  <div class="stat-card">
+    <div class="label">流水总笔数</div>
+    <div class="value" id="pmTotal">-</div>
+    <div class="sub">当前筛选结果</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">成功收款总额（元）</div>
+    <div class="value" style="color:var(--brand-dark);" id="pmPaid">-</div>
+    <div class="sub">已到账交易</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">已退款总额（元）</div>
+    <div class="value" style="color:var(--danger);" id="pmRefund">-</div>
+    <div class="sub">退款交易汇总</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="filter-bar">
+    <div class="form-item">
+      <label>支付方式</label>
+      <select id="fMethod">
+        <option value="">全部方式</option>
+        <option>微信</option>
+        <option>支付宝</option>
+        <option>余额</option>
+      </select>
+    </div>
+    <div class="form-item">
+      <label>交易状态</label>
+      <select id="fStatus">
+        <option value="">全部状态</option>
+        <option>成功</option>
+        <option>退款</option>
+      </select>
+    </div>
+    <div class="form-item">
+      <label>关键词（订单号 / 姓名）</label>
+      <input type="text" id="fKeyword" placeholder="输入订单号或用户姓名">
+    </div>
+    <button class="btn btn-primary" onclick="loadList()">查询</button>
+    <button class="btn btn-gray" onclick="resetFilter()">重置</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>流水号</th><th>关联订单号</th><th>用户</th><th>站点 / 桩号</th>
+          <th>支付方式</th><th>金额(元)</th><th>交易时间</th><th>状态</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+async function loadList() {
+  const method = document.getElementById("fMethod").value;
+  const status = document.getElementById("fStatus").value;
+  const keyword = document.getElementById("fKeyword").value.trim();
+  const res = await App.api(`/api/payments?method=${encodeURIComponent(method)}&status=${encodeURIComponent(status)}&keyword=${encodeURIComponent(keyword)}`);
+  if (res.code !== 0) { App.toast(res.msg, "error"); return; }
+  const rows = res.data || [];
+
+  let paidSum = 0;
+  let refundSum = 0;
+  rows.forEach(r => {
+    if (r.status === "成功") paidSum += Number(r.pay_amount || 0);
+    else if (r.status === "退款") refundSum += Number(r.pay_amount || 0);
+  });
+  document.getElementById("pmTotal").textContent = rows.length;
+  document.getElementById("pmPaid").textContent = "¥" + App.money(paidSum);
+  document.getElementById("pmRefund").textContent = "¥" + App.money(refundSum);
+
+  document.getElementById("tbody").innerHTML = rows.map(r => `
+    <tr>
+      <td class="num">#${r.pay_id}</td>
+      <td class="num" style="font-weight:600;">${App.esc(r.order_no)}</td>
+      <td>${App.esc(r.real_name)}<div class="muted">${App.esc(r.username)}</div></td>
+      <td>${App.esc(r.station_name)} · ${App.esc(r.pile_no)}</td>
+      <td><span class="badge ${r.pay_method === '微信' ? 'b-green' : r.pay_method === '支付宝' ? 'b-blue' : 'b-amber'}">${App.esc(r.pay_method)}</span></td>
+      <td class="num" style="font-weight:700;">¥${App.money(r.pay_amount)}</td>
+      <td class="num">${(r.pay_time || "").slice(0, 19)}</td>
+      <td>${App.badge(r.status)}</td>
+    </tr>`).join("") || `<tr><td colspan="8" class="empty">暂无支付流水记录</td></tr>`;
+}
+
+function resetFilter() {
+  document.getElementById("fMethod").value = "";
+  document.getElementById("fStatus").value = "";
+  document.getElementById("fKeyword").value = "";
+  loadList();
+}
+
+document.getElementById("fKeyword").addEventListener("keydown", e => { if (e.key === "Enter") loadList(); });
+loadList();
+</script>
+{% endblock %}
